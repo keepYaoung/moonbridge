@@ -3,6 +3,12 @@ import AppKit
 // Headless smoke test: --test-pairing boots headscale, opens a pairing
 // session, and prints what a client would need. Used by CI/agents;
 // the GUI path exercises the same code.
+if CommandLine.arguments.contains("--test-diagnostics") {
+    setvbuf(stdout, nil, _IONBF, 0)
+    print(Diagnostics.report())
+    exit(0)
+}
+
 if CommandLine.arguments.contains("--test-pairing") {
     setvbuf(stdout, nil, _IONBF, 0) // unbuffered so agents/CI can poll the log
     do {

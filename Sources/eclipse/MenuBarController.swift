@@ -17,6 +17,14 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     private var pairingWindow: PairingWindowController?
     private var pairingSession: PairingSession?
 
+    private let sleepItem = NSMenuItem(title: "잠자기 방지", action: #selector(toggleSleepPrevention), keyEquivalent: "")
+    private let watchdogItem = NSMenuItem(title: "Sunshine 자동 복구", action: #selector(toggleWatchdog), keyEquivalent: "")
+    private static let watchdogKey = "eclipse.watchdog"
+
+    /// Watchdog state: restart Sunshine if it dies without a manual stop.
+    private var lastSeenRunning = false
+    private var manualStopUntil = Date.distantPast
+
     private var refreshTimer: Timer?
 
     override init() {
@@ -60,6 +68,14 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         menu.addItem(diagnostics)
 
         menu.addItem(.separator())
+        sleepItem.target = self
+        sleepItem.state = PowerManager.shared.isEnabled ? .on : .off
+        menu.addItem(sleepItem)
+        watchdogItem.target = self
+        watchdogItem.state = UserDefaults.standard.bool(forKey: Self.watchdogKey) ? .on : .off
+        menu.addItem(watchdogItem)
+
+        menu.addItem(.separator())
         menu.addItem(makeItem("eclipse 종료", #selector(quit), key: "q"))
         statusItem.menu = menu
 
@@ -100,6 +116,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
                        health: LogMonitor.Health?,
                        network: (installed: Bool, running: Bool, controlURL: String)) {
         applyNetworkLine(network)
+        runWatchdogIfNeeded(status: status)
         switch status {
         case .running(let pid):
             statusLine.title = "Sunshine ● 실행 중 (pid \(pid))"
@@ -134,6 +151,11 @@ final class MenuBarController: NSObject, NSMenuDelegate {
 
     @objc private func toggleService() {
         let running = { if case .running = SunshineService.status() { return true } else { return false } }()
+        if running {
+            // Manual stop: suppress the watchdog so it doesn't fight the user.
+            manualStopUntil = Date().addingTimeInterval(120)
+            lastSeenRunning = false
+        }
         runInBackground(running ? SunshineService.stop : SunshineService.start,
                         failureTitle: running ? "중지 실패" : "시작 실패")
     }
@@ -156,6 +178,35 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     }
 
     @objc private func openWebUI() { NSWorkspace.shared.open(SunshineService.webUI) }
+
+    // MARK: - Stability (M3)
+
+    @objc private func toggleSleepPrevention() {
+        let newState = !PowerManager.shared.isEnabled
+        PowerManager.shared.setEnabled(newState)
+        sleepItem.state = newState ? .on : .off
+    }
+
+    @objc private func toggleWatchdog() {
+        let newState = !UserDefaults.standard.bool(forKey: Self.watchdogKey)
+        UserDefaults.standard.set(newState, forKey: Self.watchdogKey)
+        watchdogItem.state = newState ? .on : .off
+    }
+
+    /// If Sunshine was running and silently died (crash, killed), restart
+    /// it — unless the user stopped it via our menu moments ago.
+    private func runWatchdogIfNeeded(status: SunshineService.Status) {
+        defer { if case .running = status { lastSeenRunning = true } else if case .notInstalled = status { lastSeenRunning = false } }
+        guard UserDefaults.standard.bool(forKey: Self.watchdogKey),
+              case .stopped = status, lastSeenRunning,
+              Date() > manualStopUntil else { return }
+        lastSeenRunning = false
+        statusLine.title = "Sunshine 비정상 종료 감지 — 자동 복구 중…"
+        DispatchQueue.global().async { [weak self] in
+            _ = SunshineService.restart()
+            DispatchQueue.main.async { self?.refresh() }
+        }
+    }
 
     // MARK: - eclipse network (embedded headscale)
 

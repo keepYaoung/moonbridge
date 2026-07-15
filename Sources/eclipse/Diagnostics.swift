@@ -31,6 +31,22 @@ enum Diagnostics {
         }
 
         lines.append("")
+        lines.append(HeadscaleManager.shared.isRunning
+            ? "✅ eclipse 네트워크: 켜짐 (\(HeadscaleManager.shared.controlURL))"
+            : "⚪️ eclipse 네트워크: 꺼짐")
+        let overlayIP = HeadscaleManager.shared.hostOverlayIP
+        lines.append(overlayIP.isEmpty
+            ? "⚪️ 호스트 네트워크 합류: 안 됨 (tailscale up 필요)"
+            : "✅ 호스트 오버레이 주소: \(overlayIP)")
+
+        lines.append(PowerManager.shared.isActive
+            ? "✅ 잠자기 방지: 켜짐"
+            : "⚪️ 잠자기 방지: 꺼짐 — Mac이 잠들면 원격 접속이 끊깁니다")
+        lines.append(PowerManager.wakeOnLANEnabled()
+            ? "✅ 네트워크 접근 시 깨우기(WoL): 켜짐"
+            : "⚠️ 네트워크 접근 시 깨우기: 꺼짐 — sudo pmset -a womp 1")
+
+        lines.append("")
         lines.append("호스트 주소: \(localIPAddress() ?? "확인 불가") (\(localHostName()).local)")
         return lines.joined(separator: "\n")
     }
