@@ -79,16 +79,34 @@ final class MenuBarController: NSObject, NSMenuDelegate {
 
     func menuWillOpen(_ menu: NSMenu) { refresh() }
 
+    /// Gathers state off the main thread (status checks spawn subprocesses
+    /// and a curl health probe), then applies UI changes on main.
     private func refresh() {
-        refreshNetworkLine()
-        let status = SunshineService.status()
+        DispatchQueue.global().async { [weak self] in
+            let status = SunshineService.status()
+            var health: LogMonitor.Health?
+            if case .running = status { health = LogMonitor.health() }
+            let manager = HeadscaleManager.shared
+            let network = (installed: manager.isInstalled,
+                           running: manager.isRunning,
+                           controlURL: manager.controlURL)
+            DispatchQueue.main.async {
+                self?.apply(status: status, health: health, network: network)
+            }
+        }
+    }
+
+    private func apply(status: SunshineService.Status,
+                       health: LogMonitor.Health?,
+                       network: (installed: Bool, running: Bool, controlURL: String)) {
+        applyNetworkLine(network)
         switch status {
         case .running(let pid):
             statusLine.title = "Sunshine ● 실행 중 (pid \(pid))"
             toggleItem.title = "중지"
             toggleItem.isEnabled = true
             restartItem.isEnabled = true
-            healthLine.title = LogMonitor.health().summary
+            healthLine.title = health?.summary ?? ""
             healthLine.isHidden = false
             setIcon("moon.circle.fill")
         case .stopped:
@@ -145,7 +163,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         let manager = HeadscaleManager.shared
         if manager.isRunning {
             manager.stop()
-            refreshNetworkLine()
+            refresh()
         } else {
             DispatchQueue.global().async {
                 do {
@@ -155,7 +173,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
                         Self.alert(title: "네트워크 시작 실패", body: error.localizedDescription)
                     }
                 }
-                DispatchQueue.main.async { [weak self] in self?.refreshNetworkLine() }
+                DispatchQueue.main.async { [weak self] in self?.refresh() }
             }
         }
     }
@@ -173,7 +191,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
                     self.pairingWindow = PairingWindowController(session: session)
                     self.pairingWindow?.showWindow(nil)
                     NSApp.activate(ignoringOtherApps: true)
-                    self.refreshNetworkLine()
+                    self.refresh()
                 }
             } catch {
                 DispatchQueue.main.async {
@@ -183,18 +201,17 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         }
     }
 
-    private func refreshNetworkLine() {
-        let manager = HeadscaleManager.shared
-        if manager.isRunning {
-            networkLine.title = "eclipse 네트워크 ● 켜짐 (\(manager.controlURL))"
+    private func applyNetworkLine(_ network: (installed: Bool, running: Bool, controlURL: String)) {
+        if network.running {
+            networkLine.title = "eclipse 네트워크 ● 켜짐 (\(network.controlURL))"
             networkToggleItem.title = "네트워크 끄기"
         } else {
             networkLine.title = "eclipse 네트워크 ○ 꺼짐"
             networkToggleItem.title = "네트워크 켜기"
         }
-        networkToggleItem.isEnabled = manager.isInstalled
-        pairItem.isEnabled = manager.isInstalled
-        if !manager.isInstalled {
+        networkToggleItem.isEnabled = network.installed
+        pairItem.isEnabled = network.installed
+        if !network.installed {
             networkLine.title = "eclipse 네트워크: headscale 미설치 (brew install headscale-cli)"
         }
     }

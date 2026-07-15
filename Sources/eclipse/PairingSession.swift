@@ -15,6 +15,13 @@ final class PairingSession {
     let expiresAt: Date
 
     private var listener: NWListener?
+    /// Brute-force guard: a 6-digit code space is small, so the session
+    /// self-destructs after a few wrong guesses — and after the first
+    /// successful fetch, making the transport single-use like the key.
+    private var wrongGuesses = 0
+    private var served = false
+    private let stateLock = NSLock()
+    private static let maxWrongGuesses = 5
 
     var joinLink: String {
         "eclipse://join?url=\(controlURL)&key=\(preauthKey)"
@@ -63,11 +70,23 @@ final class PairingSession {
 
     private func respond(to request: String) -> String {
         let requestLine = request.split(separator: "\r\n").first ?? ""
-        let expired = Date() > expiresAt
 
-        guard !expired, requestLine.hasPrefix("GET /join/\(code) ") else {
+        stateLock.lock()
+        defer { stateLock.unlock() }
+
+        guard !served, wrongGuesses < Self.maxWrongGuesses, Date() <= expiresAt else {
+            return httpResponse(status: "410 Gone", body: "session closed\n")
+        }
+        guard requestLine.hasPrefix("GET /join/\(code) ") else {
+            wrongGuesses += 1
+            if wrongGuesses >= Self.maxWrongGuesses {
+                // Too many guesses: kill the session entirely.
+                DispatchQueue.global().async { [weak self] in self?.close() }
+            }
             return httpResponse(status: "404 Not Found", body: "not found\n")
         }
+        served = true
+        DispatchQueue.global().asyncAfter(deadline: .now() + 2) { [weak self] in self?.close() }
         return httpResponse(status: "200 OK", body: joinScript)
     }
 

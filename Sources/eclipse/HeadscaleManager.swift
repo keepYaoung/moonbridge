@@ -47,10 +47,12 @@ final class HeadscaleManager {
         let proc = Process()
         proc.executableURL = URL(fileURLWithPath: Self.binaryPath)
         proc.arguments = ["-c", configPath, "serve"]
-        let log = FileHandle(forWritingAtPath: logPath) ?? {
+        if !FileManager.default.fileExists(atPath: logPath) {
             FileManager.default.createFile(atPath: logPath, contents: nil)
-            return FileHandle(forWritingAtPath: logPath)!
-        }()
+        }
+        guard let log = FileHandle(forWritingAtPath: logPath) else {
+            throw EclipseError("headscale 로그 파일을 열 수 없습니다: \(logPath)")
+        }
         log.seekToEndOfFile()
         proc.standardOutput = log
         proc.standardError = log
