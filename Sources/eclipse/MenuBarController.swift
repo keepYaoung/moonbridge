@@ -10,6 +10,13 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     private let toggleItem = NSMenuItem(title: "시작", action: #selector(toggleService), keyEquivalent: "")
     private let restartItem = NSMenuItem(title: "재시작", action: #selector(restartService), keyEquivalent: "")
 
+    private let networkLine = NSMenuItem(title: "eclipse 네트워크 ○ 꺼짐", action: nil, keyEquivalent: "")
+    private let networkToggleItem = NSMenuItem(title: "네트워크 켜기", action: #selector(toggleNetwork), keyEquivalent: "")
+    private let pairItem = NSMenuItem(title: "새 기기 연결…", action: #selector(startPairing), keyEquivalent: "n")
+
+    private var pairingWindow: PairingWindowController?
+    private var pairingSession: PairingSession?
+
     private var refreshTimer: Timer?
 
     override init() {
@@ -32,6 +39,14 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         menu.addItem(toggleItem)
         menu.addItem(restartItem)
         menu.addItem(makeItem("웹 UI 열기", #selector(openWebUI)))
+        menu.addItem(.separator())
+
+        networkLine.isEnabled = false
+        menu.addItem(networkLine)
+        menu.addItem(networkToggleItem)
+        networkToggleItem.target = self
+        menu.addItem(pairItem)
+        pairItem.target = self
         menu.addItem(.separator())
 
         let diagnostics = NSMenuItem(title: "진단", action: nil, keyEquivalent: "")
@@ -65,6 +80,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     func menuWillOpen(_ menu: NSMenu) { refresh() }
 
     private func refresh() {
+        refreshNetworkLine()
         let status = SunshineService.status()
         switch status {
         case .running(let pid):
@@ -122,6 +138,66 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     }
 
     @objc private func openWebUI() { NSWorkspace.shared.open(SunshineService.webUI) }
+
+    // MARK: - eclipse network (embedded headscale)
+
+    @objc private func toggleNetwork() {
+        let manager = HeadscaleManager.shared
+        if manager.isRunning {
+            manager.stop()
+            refreshNetworkLine()
+        } else {
+            DispatchQueue.global().async {
+                do {
+                    try manager.start()
+                } catch {
+                    DispatchQueue.main.async {
+                        Self.alert(title: "네트워크 시작 실패", body: error.localizedDescription)
+                    }
+                }
+                DispatchQueue.main.async { [weak self] in self?.refreshNetworkLine() }
+            }
+        }
+    }
+
+    @objc private func startPairing() {
+        let manager = HeadscaleManager.shared
+        DispatchQueue.global().async {
+            do {
+                if !manager.isRunning { try manager.start() }
+                let session = try PairingSession()
+                DispatchQueue.main.async { [weak self] in
+                    guard let self else { return }
+                    self.pairingSession?.close()
+                    self.pairingSession = session
+                    self.pairingWindow = PairingWindowController(session: session)
+                    self.pairingWindow?.showWindow(nil)
+                    NSApp.activate(ignoringOtherApps: true)
+                    self.refreshNetworkLine()
+                }
+            } catch {
+                DispatchQueue.main.async {
+                    Self.alert(title: "페어링 시작 실패", body: error.localizedDescription)
+                }
+            }
+        }
+    }
+
+    private func refreshNetworkLine() {
+        let manager = HeadscaleManager.shared
+        if manager.isRunning {
+            networkLine.title = "eclipse 네트워크 ● 켜짐 (\(manager.controlURL))"
+            networkToggleItem.title = "네트워크 끄기"
+        } else {
+            networkLine.title = "eclipse 네트워크 ○ 꺼짐"
+            networkToggleItem.title = "네트워크 켜기"
+        }
+        networkToggleItem.isEnabled = manager.isInstalled
+        pairItem.isEnabled = manager.isInstalled
+        if !manager.isInstalled {
+            networkLine.title = "eclipse 네트워크: headscale 미설치 (brew install headscale-cli)"
+        }
+    }
 
     @objc private func runDiagnostics() {
         DispatchQueue.global().async {

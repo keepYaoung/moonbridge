@@ -1,5 +1,28 @@
 import AppKit
 
+// Headless smoke test: --test-pairing boots headscale, opens a pairing
+// session, and prints what a client would need. Used by CI/agents;
+// the GUI path exercises the same code.
+if CommandLine.arguments.contains("--test-pairing") {
+    setvbuf(stdout, nil, _IONBF, 0) // unbuffered so agents/CI can poll the log
+    do {
+        try HeadscaleManager.shared.start()
+        print("headscale: healthy=\(HeadscaleManager.shared.healthCheck())")
+        let session = try PairingSession()
+        print("code: \(session.code)")
+        print("joinCommand: \(session.joinCommand)")
+        print("joinLink: \(session.joinLink)")
+        print("expires: \(session.expiresAt)")
+        // Keep the HTTP listener alive long enough for an external curl check.
+        RunLoop.main.run(until: Date().addingTimeInterval(20))
+        HeadscaleManager.shared.stop()
+        exit(0)
+    } catch {
+        print("FAIL: \(error.localizedDescription)")
+        exit(1)
+    }
+}
+
 let app = NSApplication.shared
 app.setActivationPolicy(.accessory) // menu bar only, no Dock icon
 
