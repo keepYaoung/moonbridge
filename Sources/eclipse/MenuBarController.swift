@@ -1,0 +1,153 @@
+import AppKit
+
+/// Owns the NSStatusItem and keeps its menu in sync with Sunshine's state.
+final class MenuBarController: NSObject, NSMenuDelegate {
+    private let statusItem: NSStatusItem
+    private let menu = NSMenu()
+
+    private let statusLine = NSMenuItem(title: "확인 중…", action: nil, keyEquivalent: "")
+    private let healthLine = NSMenuItem(title: "", action: nil, keyEquivalent: "")
+    private let toggleItem = NSMenuItem(title: "시작", action: #selector(toggleService), keyEquivalent: "")
+    private let restartItem = NSMenuItem(title: "재시작", action: #selector(restartService), keyEquivalent: "")
+
+    private var refreshTimer: Timer?
+
+    override init() {
+        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        super.init()
+
+        if let button = statusItem.button {
+            button.image = NSImage(systemSymbolName: "moon.circle", accessibilityDescription: "eclipse")
+        }
+
+        statusLine.isEnabled = false
+        healthLine.isEnabled = false
+        toggleItem.target = self
+        restartItem.target = self
+
+        menu.delegate = self
+        menu.addItem(statusLine)
+        menu.addItem(healthLine)
+        menu.addItem(.separator())
+        menu.addItem(toggleItem)
+        menu.addItem(restartItem)
+        menu.addItem(makeItem("웹 UI 열기", #selector(openWebUI)))
+        menu.addItem(.separator())
+
+        let diagnostics = NSMenuItem(title: "진단", action: nil, keyEquivalent: "")
+        let diagMenu = NSMenu()
+        diagMenu.addItem(makeItem("연결 상태 점검", #selector(runDiagnostics)))
+        diagMenu.addItem(.separator())
+        diagMenu.addItem(makeItem("화면 기록 설정 열기", #selector(openScreenSettings)))
+        diagMenu.addItem(makeItem("손쉬운 사용 설정 열기", #selector(openAccessibilitySettings)))
+        diagMenu.addItem(makeItem("Sunshine 로그 보기", #selector(openLog)))
+        diagnostics.submenu = diagMenu
+        menu.addItem(diagnostics)
+
+        menu.addItem(.separator())
+        menu.addItem(makeItem("eclipse 종료", #selector(quit), key: "q"))
+        statusItem.menu = menu
+
+        refresh()
+        refreshTimer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
+            self?.refresh()
+        }
+    }
+
+    private func makeItem(_ title: String, _ action: Selector, key: String = "") -> NSMenuItem {
+        let item = NSMenuItem(title: title, action: action, keyEquivalent: key)
+        item.target = self
+        return item
+    }
+
+    // MARK: - State refresh
+
+    func menuWillOpen(_ menu: NSMenu) { refresh() }
+
+    private func refresh() {
+        let status = SunshineService.status()
+        switch status {
+        case .running(let pid):
+            statusLine.title = "Sunshine ● 실행 중 (pid \(pid))"
+            toggleItem.title = "중지"
+            toggleItem.isEnabled = true
+            restartItem.isEnabled = true
+            healthLine.title = LogMonitor.health().summary
+            healthLine.isHidden = false
+            setIcon("moon.circle.fill")
+        case .stopped:
+            statusLine.title = "Sunshine ○ 중지됨"
+            toggleItem.title = "시작"
+            toggleItem.isEnabled = true
+            restartItem.isEnabled = false
+            healthLine.isHidden = true
+            setIcon("moon.circle")
+        case .notInstalled:
+            statusLine.title = "Sunshine 미설치"
+            toggleItem.isEnabled = false
+            restartItem.isEnabled = false
+            healthLine.title = "brew install lizardbyte/homebrew/sunshine"
+            healthLine.isHidden = false
+            setIcon("exclamationmark.circle")
+        }
+    }
+
+    private func setIcon(_ symbol: String) {
+        statusItem.button?.image = NSImage(systemSymbolName: symbol, accessibilityDescription: "eclipse")
+    }
+
+    // MARK: - Actions
+
+    @objc private func toggleService() {
+        let running = { if case .running = SunshineService.status() { return true } else { return false } }()
+        runInBackground(running ? SunshineService.stop : SunshineService.start,
+                        failureTitle: running ? "중지 실패" : "시작 실패")
+    }
+
+    @objc private func restartService() {
+        runInBackground(SunshineService.restart, failureTitle: "재시작 실패")
+    }
+
+    private func runInBackground(_ command: @escaping () -> SunshineService.CommandResult, failureTitle: String) {
+        statusLine.title = "명령 실행 중…"
+        DispatchQueue.global().async {
+            let result = command()
+            DispatchQueue.main.async { [weak self] in
+                if !result.ok {
+                    Self.alert(title: failureTitle, body: result.stderr.isEmpty ? result.stdout : result.stderr)
+                }
+                self?.refresh()
+            }
+        }
+    }
+
+    @objc private func openWebUI() { NSWorkspace.shared.open(SunshineService.webUI) }
+
+    @objc private func runDiagnostics() {
+        DispatchQueue.global().async {
+            let report = Diagnostics.report()
+            DispatchQueue.main.async { Self.alert(title: "eclipse 진단", body: report) }
+        }
+    }
+
+    @objc private func openScreenSettings() {
+        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")!)
+    }
+
+    @objc private func openAccessibilitySettings() {
+        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
+    }
+
+    @objc private func openLog() {
+        NSWorkspace.shared.open(URL(fileURLWithPath: SunshineService.logPath))
+    }
+
+    @objc private func quit() { NSApp.terminate(nil) }
+
+    private static func alert(title: String, body: String) {
+        let alert = NSAlert()
+        alert.messageText = title
+        alert.informativeText = body
+        alert.runModal()
+    }
+}
