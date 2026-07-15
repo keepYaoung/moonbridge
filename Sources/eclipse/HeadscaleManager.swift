@@ -23,8 +23,12 @@ final class HeadscaleManager {
     /// previous app run or the CLI) is serving on the control port.
     var isRunning: Bool { (process?.isRunning ?? false) || healthCheck() }
 
+    /// External IP once M4 port mapping succeeds; LAN IP otherwise.
+    /// Written into the headscale config as server_url, so toggling
+    /// external mode requires a headscale restart.
     var controlURL: String {
-        "http://\(Diagnostics.localIPAddress() ?? "localhost"):\(Self.controlPort)"
+        let host = PortMapper.lastExternalIP ?? Diagnostics.localIPAddress() ?? "localhost"
+        return "http://\(host):\(Self.controlPort)"
     }
 
     private init() {

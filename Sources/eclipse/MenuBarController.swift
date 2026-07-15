@@ -13,6 +13,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     private let networkLine = NSMenuItem(title: "eclipse 네트워크 ○ 꺼짐", action: nil, keyEquivalent: "")
     private let networkToggleItem = NSMenuItem(title: "네트워크 켜기", action: #selector(toggleNetwork), keyEquivalent: "")
     private let pairItem = NSMenuItem(title: "새 기기 연결…", action: #selector(startPairing), keyEquivalent: "n")
+    private let externalItem = NSMenuItem(title: "외부 접속 (집 밖에서 연결)", action: #selector(toggleExternal), keyEquivalent: "")
 
     private var pairingWindow: PairingWindowController?
     private var pairingSession: PairingSession?
@@ -55,6 +56,9 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         networkToggleItem.target = self
         menu.addItem(pairItem)
         pairItem.target = self
+        externalItem.target = self
+        externalItem.state = PortMapper.lastExternalIP != nil ? .on : .off
+        menu.addItem(externalItem)
         menu.addItem(.separator())
 
         let diagnostics = NSMenuItem(title: "진단", action: nil, keyEquivalent: "")
@@ -178,6 +182,44 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     }
 
     @objc private func openWebUI() { NSWorkspace.shared.open(SunshineService.webUI) }
+
+    // MARK: - External access (M4)
+
+    @objc private func toggleExternal() {
+        if PortMapper.lastExternalIP != nil {
+            DispatchQueue.global().async { [weak self] in
+                PortMapper.disable()
+                HeadscaleManager.shared.stop()
+                try? HeadscaleManager.shared.start() // back to LAN server_url
+                DispatchQueue.main.async {
+                    self?.externalItem.state = .off
+                    self?.refresh()
+                }
+            }
+            return
+        }
+        statusLine.title = "포트 개방 시도 중…"
+        DispatchQueue.global().async { [weak self] in
+            let outcome = PortMapper.enable()
+            DispatchQueue.main.async {
+                switch outcome {
+                case .mapped(let externalIP):
+                    self?.externalItem.state = .on
+                    // Re-write config so server_url (and DERP hostname) use the external address.
+                    DispatchQueue.global().async {
+                        HeadscaleManager.shared.stop()
+                        try? HeadscaleManager.shared.start()
+                        DispatchQueue.main.async { self?.refresh() }
+                    }
+                    Self.alert(title: "외부 접속 활성화",
+                               body: "외부 주소: \(externalIP)\n이후 페어링하는 기기는 집 밖에서도 연결됩니다.\n(기존 기기는 다시 페어링해 주세요.)")
+                case .failed(let reason, let guidance):
+                    Self.alert(title: reason, body: guidance)
+                }
+                self?.refresh()
+            }
+        }
+    }
 
     // MARK: - Stability (M3)
 

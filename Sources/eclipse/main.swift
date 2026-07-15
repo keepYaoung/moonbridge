@@ -9,6 +9,17 @@ if CommandLine.arguments.contains("--test-diagnostics") {
     exit(0)
 }
 
+if CommandLine.arguments.contains("--test-portmap") {
+    setvbuf(stdout, nil, _IONBF, 0)
+    switch PortMapper.enable() {
+    case .mapped(let ip):
+        print("MAPPED external=\(ip)")
+    case .failed(let reason, let guidance):
+        print("FAILED: \(reason)\n\(guidance)")
+    }
+    exit(0)
+}
+
 if CommandLine.arguments.contains("--test-pairing") {
     setvbuf(stdout, nil, _IONBF, 0) // unbuffered so agents/CI can poll the log
     do {
