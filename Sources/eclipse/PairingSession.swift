@@ -91,6 +91,17 @@ final class PairingSession {
         echo "eclipse 네트워크에 연결하는 중..."
         sudo tailscale up --login-server \(controlURL) --authkey \(preauthKey) --accept-dns=false
         echo "완료. 'tailscale status'로 확인하세요."
+        \(moonlightHint)
+        """
+    }
+
+    private var moonlightHint: String {
+        let hostIP = HeadscaleManager.shared.hostOverlayIP
+        guard !hostIP.isEmpty else { return "" }
+        return """
+        echo ""
+        echo "Moonlight에 이 호스트 추가: \(hostIP)"
+        command -v moonlight >/dev/null 2>&1 && moonlight pair \(hostIP) || true
         """
     }
 }

@@ -19,7 +19,9 @@ final class HeadscaleManager {
     private var process: Process?
 
     var isInstalled: Bool { FileManager.default.isExecutableFile(atPath: Self.binaryPath) }
-    var isRunning: Bool { process?.isRunning ?? false }
+    /// True if a headscale we manage OR an external one (e.g. started by a
+    /// previous app run or the CLI) is serving on the control port.
+    var isRunning: Bool { (process?.isRunning ?? false) || healthCheck() }
 
     var controlURL: String {
         "http://\(Diagnostics.localIPAddress() ?? "localhost"):\(Self.controlPort)"
@@ -34,7 +36,8 @@ final class HeadscaleManager {
     // MARK: - Lifecycle
 
     func start() throws {
-        guard !isRunning else { return }
+        if healthCheck() { ensureUserExists(); return } // adopt external instance
+        guard !(process?.isRunning ?? false) else { return }
         guard isInstalled else {
             throw EclipseError("headscale이 설치되어 있지 않습니다: brew install headscale-cli")
         }
@@ -68,6 +71,14 @@ final class HeadscaleManager {
     func stop() {
         process?.terminate()
         process = nil
+        // Also stop an adopted external instance, but only one using our config.
+        _ = SunshineService.run("/usr/bin/pkill", ["-f", "headscale.*eclipse/headscale/config.yaml"])
+    }
+
+    /// Overlay IP of this host on the eclipse network (empty if not joined).
+    var hostOverlayIP: String {
+        let result = SunshineService.run("/opt/homebrew/bin/tailscale", ["ip", "-4"])
+        return result.ok ? result.stdout : ""
     }
 
     var logPath: String { stateDir + "/headscale.log" }
