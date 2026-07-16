@@ -9,6 +9,20 @@ if CommandLine.arguments.contains("--test-diagnostics") {
     exit(0)
 }
 
+if CommandLine.arguments.contains("--test-client") {
+    setvbuf(stdout, nil, _IONBF, 0)
+    print("moonlight installed: \(MoonlightClient.isInstalled)")
+    print("self overlay IP: \(HostRegistry.selfOverlayIP() ?? "none")")
+    let hosts = HostRegistry.hosts()
+    print("network hosts: \(hosts.count)")
+    for host in hosts { print("  - \(host.name) \(host.overlayIP) online=\(host.online)") }
+    if let selfIP = HostRegistry.selfOverlayIP() {
+        let apps = MoonlightClient.listApps(host: selfIP)
+        print("apps on self (\(selfIP)): \(apps.isEmpty ? "none/unpaired" : apps.joined(separator: ", "))")
+    }
+    exit(0)
+}
+
 if CommandLine.arguments.contains("--test-loginitem") {
     setvbuf(stdout, nil, _IONBF, 0)
     print("supported: \(LoginItem.isSupported)")

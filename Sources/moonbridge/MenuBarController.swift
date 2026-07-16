@@ -58,6 +58,8 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         menu.addItem(pairItem)
         pairItem.target = self
         menu.addItem(makeItem("PIN으로 기기 페어링…", #selector(startPinPairing)))
+        menu.addItem(.separator())
+        menu.addItem(makeItem("스트리밍 받기…", #selector(openClientWindow)))
         externalItem.target = self
         externalItem.state = PortMapper.lastExternalIP != nil ? .on : .off
         menu.addItem(externalItem)
@@ -71,6 +73,8 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         diagMenu.addItem(makeItem("손쉬운 사용 설정 열기", #selector(openAccessibilitySettings)))
         diagMenu.addItem(makeItem("Sunshine 로그 보기", #selector(openLog)))
         diagMenu.addItem(makeItem("웹 UI를 브라우저에서 열기", #selector(openWebUI)))
+        diagMenu.addItem(.separator())
+        diagMenu.addItem(makeItem("구성요소 설치 상태…", #selector(openSetup)))
         diagnostics.submenu = diagMenu
         menu.addItem(diagnostics)
 
@@ -95,6 +99,23 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         refreshTimer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
             self?.refresh()
         }
+
+        // First run (or missing pieces): show the one-click setup window.
+        if let setup = SetupWindowController.makeIfNeeded() {
+            setupWindow = setup
+            DispatchQueue.main.async {
+                setup.showWindow(nil)
+                NSApp.activate(ignoringOtherApps: true)
+            }
+        }
+    }
+
+    private var setupWindow: SetupWindowController?
+
+    @objc private func openSetup() {
+        setupWindow = SetupWindowController.make()
+        setupWindow?.showWindow(nil)
+        NSApp.activate(ignoringOtherApps: true)
     }
 
     private func makeItem(_ title: String, _ action: Selector, key: String = "") -> NSMenuItem {
@@ -218,6 +239,18 @@ final class MenuBarController: NSObject, NSMenuDelegate {
 
     private var sunshineWindow: SunshineWebWindowController?
     private var pinWindow: PinPairingWindowController?
+    private var clientWindow: ClientWindowController?
+
+    @objc private func openClientWindow() {
+        guard MoonlightClient.isInstalled else {
+            Self.alert(title: "Moonlight 미설치",
+                       body: "스트리밍 클라이언트가 필요합니다:\nbrew install --cask moonlight")
+            return
+        }
+        clientWindow = ClientWindowController.make()
+        clientWindow?.showWindow(nil)
+        NSApp.activate(ignoringOtherApps: true)
+    }
 
     @objc private func startPinPairing() {
         guard SunshineService.webUIReachable() else {

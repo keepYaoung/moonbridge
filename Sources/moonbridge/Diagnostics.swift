@@ -30,6 +30,10 @@ enum Diagnostics {
             if let advice = health.advice { lines.append("   → \(advice)") }
         }
 
+        lines.append(MoonlightClient.isInstalled
+            ? "✅ Moonlight 클라이언트: 설치됨"
+            : "⚪️ Moonlight 클라이언트: 미설치 (brew install --cask moonlight)")
+
         lines.append("")
         lines.append(HeadscaleManager.shared.isRunning
             ? "✅ moonbridge 네트워크: 켜짐 (\(HeadscaleManager.shared.controlURL))"
