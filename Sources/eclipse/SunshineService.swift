@@ -33,6 +33,34 @@ enum SunshineService {
         return out.contains("LISTEN")
     }
 
+    static let statePath = NSString(string: "~/.config/sunshine/sunshine_state.json").expandingTildeInPath
+
+    /// Admin username Sunshine stores in plaintext in its state file.
+    static func adminUsername() -> String? {
+        guard let data = FileManager.default.contents(atPath: statePath),
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let username = json["username"] as? String, !username.isEmpty else { return nil }
+        return username
+    }
+
+    enum PinResult { case success, unauthorized, failed(String) }
+
+    /// Submit a Moonlight PIN to Sunshine's authenticated API so the user
+    /// never has to open the web UI. Needs the admin password (Keychain).
+    static func submitPin(_ pin: String, deviceName: String, username: String, password: String) -> PinResult {
+        let body = "{\"pin\":\"\(pin)\",\"name\":\"\(deviceName)\"}"
+        let result = run("/usr/bin/curl", [
+            "-s", "-k", "-m", "10", "-o", "/dev/null", "-w", "%{http_code}",
+            "-u", "\(username):\(password)",
+            "-X", "POST", "https://localhost:47990/api/pin", "-d", body,
+        ])
+        switch result.stdout.trimmingCharacters(in: .whitespaces) {
+        case "200": return .success
+        case "401", "403": return .unauthorized
+        case let code: return .failed("HTTP \(code)")
+        }
+    }
+
     struct CommandResult {
         let stdout: String
         let stderr: String

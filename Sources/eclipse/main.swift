@@ -9,6 +9,23 @@ if CommandLine.arguments.contains("--test-diagnostics") {
     exit(0)
 }
 
+if CommandLine.arguments.contains("--test-loginitem") {
+    setvbuf(stdout, nil, _IONBF, 0)
+    print("supported: \(LoginItem.isSupported)")
+    guard LoginItem.isSupported else { print("SKIP: not a bundle"); exit(0) }
+    do {
+        try LoginItem.setEnabled(true)
+        print("after register: enabled=\(LoginItem.isEnabled)")
+        try LoginItem.setEnabled(false)
+        print("after unregister: enabled=\(LoginItem.isEnabled)")
+        print("OK")
+        exit(0)
+    } catch {
+        print("FAIL: \(error.localizedDescription)")
+        exit(1)
+    }
+}
+
 if CommandLine.arguments.contains("--test-webui") {
     setvbuf(stdout, nil, _IONBF, 0)
     let app = NSApplication.shared

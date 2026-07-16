@@ -20,6 +20,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
 
     private let sleepItem = NSMenuItem(title: "잠자기 방지", action: #selector(toggleSleepPrevention), keyEquivalent: "")
     private let watchdogItem = NSMenuItem(title: "Sunshine 자동 복구", action: #selector(toggleWatchdog), keyEquivalent: "")
+    private let loginItem = NSMenuItem(title: "로그인 시 시작", action: #selector(toggleLoginItem), keyEquivalent: "")
     private static let watchdogKey = "eclipse.watchdog"
 
     /// Watchdog state: restart Sunshine if it dies without a manual stop.
@@ -56,6 +57,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         networkToggleItem.target = self
         menu.addItem(pairItem)
         pairItem.target = self
+        menu.addItem(makeItem("PIN으로 기기 페어링…", #selector(startPinPairing)))
         externalItem.target = self
         externalItem.state = PortMapper.lastExternalIP != nil ? .on : .off
         menu.addItem(externalItem)
@@ -79,6 +81,11 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         watchdogItem.target = self
         watchdogItem.state = UserDefaults.standard.bool(forKey: Self.watchdogKey) ? .on : .off
         menu.addItem(watchdogItem)
+        loginItem.target = self
+        loginItem.state = LoginItem.isEnabled ? .on : .off
+        loginItem.isEnabled = LoginItem.isSupported
+        if !LoginItem.isSupported { loginItem.title = "로그인 시 시작 (.app 필요)" }
+        menu.addItem(loginItem)
 
         menu.addItem(.separator())
         menu.addItem(makeItem("eclipse 종료", #selector(quit), key: "q"))
@@ -210,6 +217,22 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     }
 
     private var sunshineWindow: SunshineWebWindowController?
+    private var pinWindow: PinPairingWindowController?
+
+    @objc private func startPinPairing() {
+        guard SunshineService.webUIReachable() else {
+            Self.alert(title: "Sunshine이 실행 중이 아닙니다", body: "먼저 Sunshine을 시작한 뒤 PIN 페어링을 사용하세요.")
+            return
+        }
+        guard let controller = PinPairingWindowController.make() else {
+            Self.alert(title: "Sunshine 관리자 설정 필요",
+                       body: "Sunshine 웹 UI에서 관리자 계정을 먼저 설정하세요 (진단 → Sunshine 설정).")
+            return
+        }
+        pinWindow = controller
+        controller.showWindow(nil)
+        NSApp.activate(ignoringOtherApps: true)
+    }
 
     @objc private func openSunshineWindow() {
         if sunshineWindow == nil {
@@ -271,6 +294,16 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         let newState = !UserDefaults.standard.bool(forKey: Self.watchdogKey)
         UserDefaults.standard.set(newState, forKey: Self.watchdogKey)
         watchdogItem.state = newState ? .on : .off
+    }
+
+    @objc private func toggleLoginItem() {
+        do {
+            let newState = !LoginItem.isEnabled
+            try LoginItem.setEnabled(newState)
+            loginItem.state = newState ? .on : .off
+        } catch {
+            Self.alert(title: "로그인 항목 설정 실패", body: error.localizedDescription)
+        }
     }
 
     /// If Sunshine was running and silently died (crash, killed), restart
