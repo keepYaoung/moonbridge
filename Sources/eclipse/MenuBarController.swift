@@ -47,7 +47,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         menu.addItem(.separator())
         menu.addItem(toggleItem)
         menu.addItem(restartItem)
-        menu.addItem(makeItem("웹 UI 열기", #selector(openWebUI)))
+        menu.addItem(makeItem("Sunshine 설정…", #selector(openSunshineWindow)))
         menu.addItem(.separator())
 
         networkLine.isEnabled = false
@@ -68,6 +68,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         diagMenu.addItem(makeItem("화면 기록 설정 열기", #selector(openScreenSettings)))
         diagMenu.addItem(makeItem("손쉬운 사용 설정 열기", #selector(openAccessibilitySettings)))
         diagMenu.addItem(makeItem("Sunshine 로그 보기", #selector(openLog)))
+        diagMenu.addItem(makeItem("웹 UI를 브라우저에서 열기", #selector(openWebUI)))
         diagnostics.submenu = diagMenu
         menu.addItem(diagnostics)
 
@@ -182,6 +183,18 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     }
 
     @objc private func openWebUI() { NSWorkspace.shared.open(SunshineService.webUI) }
+
+    private var sunshineWindow: SunshineWebWindowController?
+
+    @objc private func openSunshineWindow() {
+        if sunshineWindow == nil {
+            sunshineWindow = SunshineWebWindowController()
+        } else {
+            sunshineWindow?.reload()
+        }
+        sunshineWindow?.showWindow(nil)
+        NSApp.activate(ignoringOtherApps: true)
+    }
 
     // MARK: - External access (M4)
 

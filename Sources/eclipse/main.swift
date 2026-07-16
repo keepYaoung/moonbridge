@@ -9,6 +9,21 @@ if CommandLine.arguments.contains("--test-diagnostics") {
     exit(0)
 }
 
+if CommandLine.arguments.contains("--test-webui") {
+    setvbuf(stdout, nil, _IONBF, 0)
+    let app = NSApplication.shared
+    app.setActivationPolicy(.accessory)
+    let controller = SunshineWebWindowController()
+    controller.onNavigationResult = { result in
+        print(result)
+        exit(result.hasPrefix("loaded") ? 0 : 1)
+    }
+    controller.showWindow(nil)
+    RunLoop.main.run(until: Date().addingTimeInterval(15))
+    print("timeout: no navigation callback in 15s")
+    exit(1)
+}
+
 if CommandLine.arguments.contains("--test-portmap") {
     setvbuf(stdout, nil, _IONBF, 0)
     switch PortMapper.enable() {
