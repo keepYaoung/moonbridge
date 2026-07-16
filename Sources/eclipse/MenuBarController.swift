@@ -295,6 +295,17 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     }
 
     private func applyNetworkLine(_ network: (installed: Bool, running: Bool, controlURL: String)) {
+        if HeadscaleManager.shared.isRemote {
+            networkLine.title = network.running
+                ? "eclipse 네트워크 ● 원격 (\(network.controlURL))"
+                : "eclipse 네트워크 ⚠️ 원격 서버 응답 없음"
+            networkToggleItem.isHidden = true
+            externalItem.isHidden = true // reachability is the VPS's job in remote mode
+            pairItem.isEnabled = network.running
+            return
+        }
+        networkToggleItem.isHidden = false
+        externalItem.isHidden = false
         if network.running {
             networkLine.title = "eclipse 네트워크 ● 켜짐 (\(network.controlURL))"
             networkToggleItem.title = "네트워크 끄기"
