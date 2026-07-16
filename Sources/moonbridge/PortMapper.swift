@@ -7,7 +7,7 @@ import Foundation
 enum PortMapper {
     static let upnpcPath = "/opt/homebrew/bin/upnpc"
     static let natpmpcPath = "/opt/homebrew/bin/natpmpc"
-    static let externalIPKey = "eclipse.externalIP"
+    static let externalIPKey = "moonbridge.externalIP"
 
     /// Ports remote clients need: headscale control+DERP (TCP), STUN (UDP).
     static let mappings: [(port: Int, proto: String)] = [
@@ -34,7 +34,7 @@ enum PortMapper {
             var allMapped = true
             for mapping in mappings {
                 let result = SunshineService.run(upnpcPath, [
-                    "-e", "eclipse", "-a", lanIP,
+                    "-e", "moonbridge", "-a", lanIP,
                     "\(mapping.port)", "\(mapping.port)", mapping.proto,
                 ])
                 if let ipLine = result.stdout.split(separator: "\n")

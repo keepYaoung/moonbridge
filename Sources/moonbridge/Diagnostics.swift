@@ -32,8 +32,8 @@ enum Diagnostics {
 
         lines.append("")
         lines.append(HeadscaleManager.shared.isRunning
-            ? "✅ eclipse 네트워크: 켜짐 (\(HeadscaleManager.shared.controlURL))"
-            : "⚪️ eclipse 네트워크: 꺼짐")
+            ? "✅ moonbridge 네트워크: 켜짐 (\(HeadscaleManager.shared.controlURL))"
+            : "⚪️ moonbridge 네트워크: 꺼짐")
         let overlayIP = HeadscaleManager.shared.hostOverlayIP
         lines.append(overlayIP.isEmpty
             ? "⚪️ 호스트 네트워크 합류: 안 됨 (tailscale up 필요)"

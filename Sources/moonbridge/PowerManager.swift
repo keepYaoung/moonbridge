@@ -6,7 +6,7 @@ import IOKit.pwr_mgt
 /// still sleep — only system sleep is prevented.
 final class PowerManager {
     static let shared = PowerManager()
-    private static let defaultsKey = "eclipse.preventSleep"
+    private static let defaultsKey = "moonbridge.preventSleep"
 
     private var assertionID: IOPMAssertionID = 0
     private(set) var isActive = false
@@ -29,7 +29,7 @@ final class PowerManager {
         let result = IOPMAssertionCreateWithName(
             kIOPMAssertionTypePreventSystemSleep as CFString,
             IOPMAssertionLevel(kIOPMAssertionLevelOn),
-            "eclipse: 스트리밍 호스트 접속 대기" as CFString,
+            "moonbridge: 스트리밍 호스트 접속 대기" as CFString,
             &assertionID
         )
         isActive = (result == kIOReturnSuccess)

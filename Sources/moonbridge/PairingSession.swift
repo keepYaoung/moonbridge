@@ -24,7 +24,7 @@ final class PairingSession {
     private static let maxWrongGuesses = 5
 
     var joinLink: String {
-        "eclipse://join?url=\(controlURL)&key=\(preauthKey)"
+        "moonbridge://join?url=\(controlURL)&key=\(preauthKey)"
     }
 
     var joinCommand: String {
@@ -107,7 +107,7 @@ final class PairingSession {
           echo "  기타: https://tailscale.com/download"
           exit 1
         fi
-        echo "eclipse 네트워크에 연결하는 중..."
+        echo "moonbridge 네트워크에 연결하는 중..."
         sudo tailscale up --login-server \(controlURL) --authkey \(preauthKey) --accept-dns=false
         echo "완료. 'tailscale status'로 확인하세요."
         \(moonlightHint)

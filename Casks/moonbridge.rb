@@ -2,24 +2,24 @@
 #
 # Until tagged releases ship a prebuilt .app, install from source
 # (see README "빌드 & 실행"). This cask targets the GitHub release
-# artifact `eclipse.app.zip` and must have its sha256 filled in per
+# artifact `moonbridge.app.zip` and must have its sha256 filled in per
 # release. Usage once published:
 #
 #   brew install --cask keepYaoung/moonbridge/eclipse
 #
-cask "eclipse" do
+cask "moonbridge" do
   version "0.1.0"
   sha256 :no_check # replace with the release zip's sha256 when tagging
 
-  url "https://github.com/keepYaoung/moonbridge/releases/download/v#{version}/eclipse.app.zip"
-  name "eclipse"
+  url "https://github.com/keepYaoung/moonbridge/releases/download/v#{version}/moonbridge.app.zip"
+  name "moonbridge"
   desc "Menu bar app unifying Sunshine, Moonlight and WireGuard"
   homepage "https://github.com/keepYaoung/moonbridge"
 
   depends_on formula: "headscale-cli"
   depends_on cask: "moonlight"
 
-  app "eclipse.app"
+  app "moonbridge.app"
 
   caveats <<~EOS
     eclipse manages Sunshine, which must be installed separately:

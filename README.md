@@ -1,4 +1,4 @@
-# eclipse
+# moonbridge
 
 Sunshine + Moonlight + WireGuard를 하나로 묶는 macOS 메뉴바 앱.
 게임 스트리밍 호스트 설정의 모든 마찰(권한, 페어링, 외부 접속)을 없애는 것이 목표.
@@ -25,7 +25,7 @@ Sunshine + Moonlight + WireGuard를 하나로 묶는 macOS 메뉴바 앱.
 ## 온보딩: 외부 접속(집 밖 연결) 설정
 
 LAN 페어링과 집 안 스트리밍은 설정 없이 바로 됩니다. **집 밖에서 접속**하려면
-공유기에서 이 Mac으로 향하는 포트가 열려 있어야 하고, eclipse가 이를 자동화하지
+공유기에서 이 Mac으로 향하는 포트가 열려 있어야 하고, moonbridge가 이를 자동화하지
 못하는 경우(UPnP 꺼짐/미지원) 아래 순서로 진행하세요.
 
 ### 1단계 — 자동 개방 시도
@@ -60,7 +60,7 @@ LAN 페어링과 집 안 스트리밍은 설정 없이 바로 됩니다. **집 �
 
 1. **IPv6 직결**: 양쪽 기기 모두 IPv6가 되면 포트포워딩 없이 직결이 가능합니다
    (한국 주요 통신사 IPv6 지원 확대 중). 별도 설정 불필요 — 자동 시도됩니다.
-2. **VPS 릴레이 (무료 가능)**: VPS에 headscale+DERP를 올리고 eclipse의
+2. **VPS 릴레이 (무료 가능)**: VPS에 headscale+DERP를 올리고 moonbridge의
    조정 서버 주소만 바꾸면 어떤 네트워크에서도 동작합니다 (TCP 443 경유,
    카페/회사 와이파이에서도 차단되지 않음). Oracle Cloud Always Free 등
    무료 티어로도 충분합니다 (트래픽 대부분은 P2P 직결, 릴레이는 보조).
@@ -71,12 +71,12 @@ LAN 페어링과 집 안 스트리밍은 설정 없이 바로 됩니다. **집 �
 
 ```bash
 # 개발용: 맨 바이너리 실행
-swift build && .build/debug/eclipse &
+swift build && .build/debug/moonbridge &
 
 # 배포용 .app 번들 (URL 스킴 등록, Dock 아이콘 없음, 안정적 권한 유지)
 scripts/bundle.sh
-cp -r .build/eclipse.app /Applications/
-open /Applications/eclipse.app
+cp -r .build/moonbridge.app /Applications/
+open /Applications/moonbridge.app
 ```
 
 메뉴바에 🌙 아이콘이 나타납니다. 첫 실행 시 **화면 기록**과 **손쉬운 사용**
@@ -89,19 +89,19 @@ open /Applications/eclipse.app
 
 공유기가 포트 개방을 지원하지 않으면(통신사 관리형 장비 등) 어디서든 접속
 가능한 자체 조정 서버를 둘 수 있습니다. 저렴하거나 무료인 VPS(Oracle Cloud
-Always Free 등)에 headscale을 올리고 아래 두 파일만 만들면 eclipse가 원격
+Always Free 등)에 headscale을 올리고 아래 두 파일만 만들면 moonbridge가 원격
 모드로 전환됩니다:
 
 ```
-~/Library/Application Support/eclipse/remote_control_url   # 예: https://hs.example.com
-~/Library/Application Support/eclipse/remote_api_key       # headscale API 키 (chmod 600)
+~/Library/Application Support/moonbridge/remote_control_url   # 예: https://hs.example.com
+~/Library/Application Support/moonbridge/remote_api_key       # headscale API 키 (chmod 600)
 ```
 
 - VPS에 `headscale` 설치 → `server_url: https://hs.example.com`, Let's Encrypt TLS,
   내장 DERP(`derp.server.enabled: true`, `verify_clients: true`), STUN(3478) 설정
 - 도메인은 **DNS only(프록시 미사용)** 로 VPS IP를 가리켜야 함 — Cloudflare 프록시는
   tailscale 제어 프로토콜(ts2021)의 업그레이드 헤더를 제거하므로 동작하지 않음
-- API 키: `headscale apikeys create` — eclipse가 이 키로 페어링 키를 REST API로 발급
+- API 키: `headscale apikeys create` — moonbridge가 이 키로 페어링 키를 REST API로 발급
 
 이 모드에서는 스트리밍 트래픽 대부분이 기기 간 P2P 직결(홀펀칭)이고, 직결이
 안 되는 네트워크에서만 VPS의 DERP로 중계됩니다.

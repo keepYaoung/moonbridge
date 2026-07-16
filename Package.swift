@@ -2,12 +2,12 @@
 import PackageDescription
 
 let package = Package(
-    name: "eclipse",
+    name: "moonbridge",
     platforms: [.macOS(.v13)],
     targets: [
         .executableTarget(
-            name: "eclipse",
-            path: "Sources/eclipse"
+            name: "moonbridge",
+            path: "Sources/moonbridge"
         )
     ]
 )

@@ -18,7 +18,7 @@ enum LoginItem {
 
     static func setEnabled(_ enabled: Bool) throws {
         guard isSupported else {
-            throw EclipseError(".app 번들로 실행할 때만 로그인 항목을 설정할 수 있습니다 (scripts/bundle.sh).")
+            throw MoonbridgeError(".app 번들로 실행할 때만 로그인 항목을 설정할 수 있습니다 (scripts/bundle.sh).")
         }
         if enabled {
             try SMAppService.mainApp.register()

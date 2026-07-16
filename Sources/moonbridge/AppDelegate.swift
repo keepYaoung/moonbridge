@@ -12,13 +12,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         queued.forEach { menuBar.handleJoinURL($0) }
     }
 
-    /// Handle eclipse://join?url=...&key=... deep links (from the pairing
+    /// Handle moonbridge://join?url=...&key=... deep links (from the pairing
     /// link/QR). On this machine that means: join our own network as a
     /// client. Delegated to the menu bar controller for a unified flow.
     /// May fire before applicationDidFinishLaunching on a cold link launch,
     /// so queue until the menu bar exists.
     func application(_ application: NSApplication, open urls: [URL]) {
-        let eclipseURLs = urls.filter { $0.scheme == "eclipse" }
+        let eclipseURLs = urls.filter { $0.scheme == "moonbridge" }
         guard let menuBar else {
             pendingURLs.append(contentsOf: eclipseURLs)
             return

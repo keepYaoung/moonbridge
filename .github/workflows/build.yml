@@ -22,16 +22,16 @@ jobs:
       - name: Zip app
         run: |
           cd .build
-          ditto -c -k --keepParent eclipse.app eclipse.app.zip
+          ditto -c -k --keepParent moonbridge.app moonbridge.app.zip
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: eclipse.app
-          path: .build/eclipse.app.zip
+          name: moonbridge.app
+          path: .build/moonbridge.app.zip
 
       - name: Attach to release
         if: github.event_name == 'release'
         uses: softprops/action-gh-release@v2
         with:
-          files: .build/eclipse.app.zip
+          files: .build/moonbridge.app.zip

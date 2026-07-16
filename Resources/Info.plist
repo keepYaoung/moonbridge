@@ -3,9 +3,9 @@
 <plist version="1.0">
 <dict>
     <key>CFBundleName</key>
-    <string>eclipse</string>
+    <string>moonbridge</string>
     <key>CFBundleDisplayName</key>
-    <string>eclipse</string>
+    <string>moonbridge</string>
     <key>CFBundleIdentifier</key>
     <string>dev.moonbridge.app</string>
     <key>CFBundleVersion</key>
@@ -15,14 +15,14 @@
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleExecutable</key>
-    <string>eclipse</string>
+    <string>moonbridge</string>
     <key>LSMinimumSystemVersion</key>
     <string>13.0</string>
     <!-- Menu-bar accessory app: no Dock icon, no main window. -->
     <key>LSUIElement</key>
     <true/>
     <key>NSHumanReadableCopyright</key>
-    <string>© 2026 eclipse contributors. GPL-3.0-or-later.</string>
+    <string>© 2026 moonbridge contributors. GPL-3.0-or-later.</string>
     <!-- eclipse:// deep links for pairing (join?url=...&key=...). -->
     <key>CFBundleURLTypes</key>
     <array>
@@ -31,7 +31,7 @@
             <string>dev.moonbridge.app.join</string>
             <key>CFBundleURLSchemes</key>
             <array>
-                <string>eclipse</string>
+                <string>moonbridge</string>
             </array>
         </dict>
     </array>

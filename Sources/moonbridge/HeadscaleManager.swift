@@ -2,7 +2,7 @@ import Foundation
 
 /// Runs the embedded Headscale coordination server (installed via
 /// `brew install headscale-cli`) as a child process, with config and
-/// state under ~/Library/Application Support/eclipse/headscale/.
+/// state under ~/Library/Application Support/moonbridge/headscale/.
 final class HeadscaleManager {
     static let shared = HeadscaleManager()
 
@@ -14,7 +14,7 @@ final class HeadscaleManager {
     let stateDir: String
     let configPath: String
     /// macOS limits unix socket paths to ~104 bytes — keep this short.
-    let socketPath = "/tmp/eclipse-headscale.sock"
+    let socketPath = "/tmp/moonbridge-headscale.sock"
 
     private var process: Process?
 
@@ -23,7 +23,7 @@ final class HeadscaleManager {
     /// previous app run or the CLI) is serving on the control port.
     var isRunning: Bool { (process?.isRunning ?? false) || healthCheck() }
 
-    static let tunnelURLKey = "eclipse.tunnelURL"
+    static let tunnelURLKey = "moonbridge.tunnelURL"
 
     // MARK: - Remote mode (control server on a VPS)
     //
@@ -58,7 +58,7 @@ final class HeadscaleManager {
     }
 
     private init() {
-        let appSupport = NSString(string: "~/Library/Application Support/eclipse/headscale").expandingTildeInPath
+        let appSupport = NSString(string: "~/Library/Application Support/moonbridge/headscale").expandingTildeInPath
         stateDir = appSupport
         configPath = appSupport + "/config.yaml"
     }
@@ -68,14 +68,14 @@ final class HeadscaleManager {
     func start() throws {
         if isRemote {
             guard healthCheck() else {
-                throw EclipseError("원격 조정 서버(\(remoteURL ?? "?"))에 연결할 수 없습니다.")
+                throw MoonbridgeError("원격 조정 서버(\(remoteURL ?? "?"))에 연결할 수 없습니다.")
             }
             return
         }
         if healthCheck() { ensureUserExists(); return } // adopt external instance
         guard !(process?.isRunning ?? false) else { return }
         guard isInstalled else {
-            throw EclipseError("headscale이 설치되어 있지 않습니다: brew install headscale-cli")
+            throw MoonbridgeError("headscale이 설치되어 있지 않습니다: brew install headscale-cli")
         }
         try FileManager.default.createDirectory(atPath: stateDir, withIntermediateDirectories: true)
         try writeConfig()
@@ -87,7 +87,7 @@ final class HeadscaleManager {
             FileManager.default.createFile(atPath: logPath, contents: nil)
         }
         guard let log = FileHandle(forWritingAtPath: logPath) else {
-            throw EclipseError("headscale 로그 파일을 열 수 없습니다: \(logPath)")
+            throw MoonbridgeError("headscale 로그 파일을 열 수 없습니다: \(logPath)")
         }
         log.seekToEndOfFile()
         proc.standardOutput = log
@@ -103,7 +103,7 @@ final class HeadscaleManager {
             }
             Thread.sleep(forTimeInterval: 0.2)
         }
-        throw EclipseError("headscale이 5초 안에 준비되지 않았습니다. 로그: \(logPath)")
+        throw MoonbridgeError("headscale이 5초 안에 준비되지 않았습니다. 로그: \(logPath)")
     }
 
     func stop() {
@@ -137,14 +137,14 @@ final class HeadscaleManager {
                           "--expiration", "\(expirationMinutes)m"])
         guard result.ok, let key = result.stdout.split(separator: "\n").last,
               key.hasPrefix("hskey-auth-") else {
-            throw EclipseError("페어링 키 생성 실패: \(result.stderr.isEmpty ? result.stdout : result.stderr)")
+            throw MoonbridgeError("페어링 키 생성 실패: \(result.stderr.isEmpty ? result.stdout : result.stderr)")
         }
         return String(key)
     }
 
     private func createRemotePreauthKey(expirationMinutes: Int) throws -> String {
         guard let url = remoteURL, let apiKey = remoteAPIKey else {
-            throw EclipseError("원격 서버 설정이 없습니다.")
+            throw MoonbridgeError("원격 서버 설정이 없습니다.")
         }
         let formatter = ISO8601DateFormatter()
         let expiration = formatter.string(from: Date().addingTimeInterval(TimeInterval(expirationMinutes * 60)))
@@ -165,7 +165,7 @@ final class HeadscaleManager {
               let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let preauth = json["preAuthKey"] as? [String: Any],
               let key = preauth["key"] as? String, key.hasPrefix("hskey-auth-") else {
-            throw EclipseError("원격 페어링 키 생성 실패: \(String(result.stdout.prefix(200)))")
+            throw MoonbridgeError("원격 페어링 키 생성 실패: \(String(result.stdout.prefix(200)))")
         }
         return key
     }
@@ -230,7 +230,7 @@ final class HeadscaleManager {
     }
 }
 
-struct EclipseError: LocalizedError {
+struct MoonbridgeError: LocalizedError {
     let message: String
     init(_ message: String) { self.message = message }
     var errorDescription: String? { message }

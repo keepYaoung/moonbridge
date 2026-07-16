@@ -10,7 +10,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     private let toggleItem = NSMenuItem(title: "시작", action: #selector(toggleService), keyEquivalent: "")
     private let restartItem = NSMenuItem(title: "재시작", action: #selector(restartService), keyEquivalent: "")
 
-    private let networkLine = NSMenuItem(title: "eclipse 네트워크 ○ 꺼짐", action: nil, keyEquivalent: "")
+    private let networkLine = NSMenuItem(title: "moonbridge 네트워크 ○ 꺼짐", action: nil, keyEquivalent: "")
     private let networkToggleItem = NSMenuItem(title: "네트워크 켜기", action: #selector(toggleNetwork), keyEquivalent: "")
     private let pairItem = NSMenuItem(title: "새 기기 연결…", action: #selector(startPairing), keyEquivalent: "n")
     private let externalItem = NSMenuItem(title: "외부 접속 (집 밖에서 연결)", action: #selector(toggleExternal), keyEquivalent: "")
@@ -21,7 +21,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     private let sleepItem = NSMenuItem(title: "잠자기 방지", action: #selector(toggleSleepPrevention), keyEquivalent: "")
     private let watchdogItem = NSMenuItem(title: "Sunshine 자동 복구", action: #selector(toggleWatchdog), keyEquivalent: "")
     private let loginItem = NSMenuItem(title: "로그인 시 시작", action: #selector(toggleLoginItem), keyEquivalent: "")
-    private static let watchdogKey = "eclipse.watchdog"
+    private static let watchdogKey = "moonbridge.watchdog"
 
     /// Watchdog state: restart Sunshine if it dies without a manual stop.
     private var lastSeenRunning = false
@@ -34,7 +34,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         super.init()
 
         if let button = statusItem.button {
-            button.image = NSImage(systemSymbolName: "moon.circle", accessibilityDescription: "eclipse")
+            button.image = NSImage(systemSymbolName: "moon.circle", accessibilityDescription: "moonbridge")
         }
 
         statusLine.isEnabled = false
@@ -88,7 +88,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         menu.addItem(loginItem)
 
         menu.addItem(.separator())
-        menu.addItem(makeItem("eclipse 종료", #selector(quit), key: "q"))
+        menu.addItem(makeItem("moonbridge 종료", #selector(quit), key: "q"))
         statusItem.menu = menu
 
         refresh()
@@ -156,7 +156,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     }
 
     private func setIcon(_ symbol: String) {
-        statusItem.button?.image = NSImage(systemSymbolName: symbol, accessibilityDescription: "eclipse")
+        statusItem.button?.image = NSImage(systemSymbolName: symbol, accessibilityDescription: "moonbridge")
     }
 
     // MARK: - Actions
@@ -191,7 +191,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
 
     @objc private func openWebUI() { NSWorkspace.shared.open(SunshineService.webUI) }
 
-    /// Handle an eclipse://join?url=<control>&key=<preauth> deep link by
+    /// Handle an moonbridge://join?url=<control>&key=<preauth> deep link by
     /// showing the user what it will do and letting them confirm — we
     /// never silently join a network from a link (it could arrive from
     /// anywhere). The actual `tailscale up` needs admin rights, so we
@@ -201,11 +201,11 @@ final class MenuBarController: NSObject, NSMenuDelegate {
               url.host == "join",
               let controlURL = components.queryItems?.first(where: { $0.name == "url" })?.value,
               let key = components.queryItems?.first(where: { $0.name == "key" })?.value else {
-            Self.alert(title: "잘못된 연결 링크", body: "이 eclipse:// 링크를 해석할 수 없습니다.")
+            Self.alert(title: "잘못된 연결 링크", body: "이 moonbridge:// 링크를 해석할 수 없습니다.")
             return
         }
         let alert = NSAlert()
-        alert.messageText = "eclipse 네트워크에 이 기기를 연결할까요?"
+        alert.messageText = "moonbridge 네트워크에 이 기기를 연결할까요?"
         alert.informativeText = "조정 서버: \(controlURL)\n\n연결하면 아래 명령이 실행됩니다 (관리자 권한 필요):\n\nsudo tailscale up --login-server \(controlURL) --authkey <key> --accept-dns=false"
         alert.addButton(withTitle: "명령 복사")
         alert.addButton(withTitle: "취소")
@@ -368,8 +368,8 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     private func applyNetworkLine(_ network: (installed: Bool, running: Bool, controlURL: String)) {
         if HeadscaleManager.shared.isRemote {
             networkLine.title = network.running
-                ? "eclipse 네트워크 ● 원격 (\(network.controlURL))"
-                : "eclipse 네트워크 ⚠️ 원격 서버 응답 없음"
+                ? "moonbridge 네트워크 ● 원격 (\(network.controlURL))"
+                : "moonbridge 네트워크 ⚠️ 원격 서버 응답 없음"
             networkToggleItem.isHidden = true
             externalItem.isHidden = true // reachability is the VPS's job in remote mode
             pairItem.isEnabled = network.running
@@ -378,23 +378,23 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         networkToggleItem.isHidden = false
         externalItem.isHidden = false
         if network.running {
-            networkLine.title = "eclipse 네트워크 ● 켜짐 (\(network.controlURL))"
+            networkLine.title = "moonbridge 네트워크 ● 켜짐 (\(network.controlURL))"
             networkToggleItem.title = "네트워크 끄기"
         } else {
-            networkLine.title = "eclipse 네트워크 ○ 꺼짐"
+            networkLine.title = "moonbridge 네트워크 ○ 꺼짐"
             networkToggleItem.title = "네트워크 켜기"
         }
         networkToggleItem.isEnabled = network.installed
         pairItem.isEnabled = network.installed
         if !network.installed {
-            networkLine.title = "eclipse 네트워크: headscale 미설치 (brew install headscale-cli)"
+            networkLine.title = "moonbridge 네트워크: headscale 미설치 (brew install headscale-cli)"
         }
     }
 
     @objc private func runDiagnostics() {
         DispatchQueue.global().async {
             let report = Diagnostics.report()
-            DispatchQueue.main.async { Self.alert(title: "eclipse 진단", body: report) }
+            DispatchQueue.main.async { Self.alert(title: "moonbridge 진단", body: report) }
         }
     }
 
