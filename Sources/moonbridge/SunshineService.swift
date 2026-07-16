@@ -49,9 +49,16 @@ enum SunshineService {
     /// never has to open the web UI. Needs the admin password (Keychain).
     static func submitPin(_ pin: String, deviceName: String, username: String, password: String) -> PinResult {
         let body = "{\"pin\":\"\(pin)\",\"name\":\"\(deviceName)\"}"
+        // Pass credentials via a 600-perm --config file, not argv, so the
+        // password isn't visible to `ps` while curl runs.
+        let configFile = NSTemporaryDirectory() + "moonbridge-pin-auth.cfg"
+        let escaped = password.replacingOccurrences(of: "\"", with: "\\\"")
+        try? "user = \"\(username):\(escaped)\"".write(toFile: configFile, atomically: true, encoding: .utf8)
+        try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: configFile)
+        defer { try? FileManager.default.removeItem(atPath: configFile) }
         let result = run("/usr/bin/curl", [
             "-s", "-k", "-m", "10", "-o", "/dev/null", "-w", "%{http_code}",
-            "-u", "\(username):\(password)",
+            "--config", configFile,
             "-X", "POST", "https://localhost:47990/api/pin", "-d", body,
         ])
         switch result.stdout.trimmingCharacters(in: .whitespaces) {

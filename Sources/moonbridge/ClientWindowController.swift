@@ -145,7 +145,10 @@ final class ClientWindowController: NSWindowController {
                 let paired = self?.autoPair(host: host) ?? false
                 if !paired {
                     DispatchQueue.main.async {
-                        self?.statusLabel.stringValue = "페어링 실패 — 호스트에서 Sunshine이 실행 중인지 확인하세요."
+                        // Auto-pairing only works when we hold the host's Sunshine
+                        // admin credentials (self-test / same account). For other
+                        // hosts the user pairs from that host's moonbridge instead.
+                        self?.statusLabel.stringValue = "자동 페어링 실패 — 호스트 쪽 moonbridge에서 이 기기를 페어링하거나, Sunshine 실행 상태를 확인하세요."
                         self?.actionButton.isEnabled = true
                     }
                     return
@@ -173,10 +176,19 @@ final class ClientWindowController: NSWindowController {
         let pin = String(format: "%04d", abs(host.overlayIP.hashValue) % 10_000)
         guard let pairing = MoonlightClient.startPairing(host: host.overlayIP, pin: pin) else { return false }
 
-        // Submit the same PIN to the host's Sunshine (localhost when self-test).
+        // Submit the same PIN to the host's Sunshine — but Moonlight must
+        // first reach Sunshine and register the pending pairing, so retry
+        // for a few seconds instead of firing once into a race.
         if let username = SunshineService.adminUsername(),
            let password = Keychain.password(account: username) {
-            _ = SunshineService.submitPin(pin, deviceName: "moonbridge", username: username, password: password)
+            for _ in 0..<10 {
+                if case .success = SunshineService.submitPin(pin, deviceName: "moonbridge",
+                                                             username: username, password: password) {
+                    break
+                }
+                Thread.sleep(forTimeInterval: 0.7)
+                if !pairing.isRunning { break } // moonlight already gave up
+            }
         }
         pairing.waitUntilExit()
         return pairing.terminationStatus == 0
