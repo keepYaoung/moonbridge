@@ -5,7 +5,7 @@ import Security
 /// the Sunshine admin password (used for authenticated API calls like
 /// PIN pairing). Username is not secret — it lives in Sunshine's state.
 enum Keychain {
-    private static let service = "dev.clipkitty.eclipse.sunshine"
+    private static let service = "dev.moonbridge.app.sunshine"
 
     static func setPassword(_ password: String, account: String) {
         let base: [String: Any] = [
