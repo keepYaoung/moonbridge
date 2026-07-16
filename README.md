@@ -5,18 +5,22 @@ Sunshine + Moonlight + WireGuard를 하나로 묶는 macOS 메뉴바 앱.
 
 ## 로드맵
 
-- **M1 — Sunshine 매니저** ← 현재
+- **M1 — Sunshine 매니저** ✅
   - 메뉴바에서 서비스 시작/중지/재시작, 상태 표시
   - 로그 기반 건강 진단 (인코더 실패 → "화면 기록 권한 없음"으로 번역)
   - 권한 설정 화면 바로가기, 원클릭 진단 리포트
-- **M2 — 연결 자동화**: tsnet 내장 WireGuard 네트워크, QR 페어링, Moonlight 호스트 자동 등록
-- **M3 — 연결 안정화**: 사전 점검, 자동 재시도, 잠자기 방지, Wake-on-LAN
-- **M4 — 릴레이 제로**: UPnP/NAT-PMP 자동 포트 개방으로 외부 서버 없는 직결 모드
+  - Sunshine 웹 UI 네이티브 창 (인증서 경고 없음)
+- **M2 — 연결 자동화** ✅: 내장 headscale WireGuard 네트워크, 페어링 3종(코드/QR/링크), Moonlight 호스트 자동 등록
+- **M3 — 연결 안정화** ✅: 사전 점검 진단, Sunshine 크래시 자동 복구, 잠자기 방지, Wake-on-LAN 확인
+- **M4 — 외부 접속** ✅: UPnP/NAT-PMP 자동 포트 개방(직결) + 원격 조정 서버 모드(자체 VPS)
+- 향후: 네이티브 PIN 페어링, 로그인 시 자동 시작, Homebrew cask 배포
 
 ## 요구 사항
 
 - macOS 13+
 - [Sunshine](https://app.lizardbyte.dev/Sunshine) — `brew install lizardbyte/homebrew/sunshine`
+- 네트워크 오버레이: `brew install headscale-cli tailscale`
+- (외부 접속, 선택) UPnP용 `brew install miniupnpc libnatpmp`
 
 ## 온보딩: 외부 접속(집 밖 연결) 설정
 
@@ -66,8 +70,45 @@ LAN 페어링과 집 안 스트리밍은 설정 없이 바로 됩니다. **집 �
 ## 빌드 & 실행
 
 ```bash
-swift build -c release
-.build/release/eclipse &
+# 개발용: 맨 바이너리 실행
+swift build && .build/debug/eclipse &
+
+# 배포용 .app 번들 (URL 스킴 등록, Dock 아이콘 없음, 안정적 권한 유지)
+scripts/bundle.sh
+cp -r .build/eclipse.app /Applications/
+open /Applications/eclipse.app
 ```
 
-메뉴바에 🌙 아이콘이 나타납니다.
+메뉴바에 🌙 아이콘이 나타납니다. 첫 실행 시 **화면 기록**과 **손쉬운 사용**
+권한을 요청하니 시스템 설정에서 허용하세요 (메뉴 → 진단에 바로가기 있음).
+
+> 서명: 번들은 ad-hoc 서명입니다. 정식 배포(Gatekeeper 경고 제거)에는
+> Apple Developer ID 서명 + 공증이 필요하지만, 소스 빌드/개인 사용에는 불필요합니다.
+
+## 원격 조정 서버 모드 (자체 VPS)
+
+공유기가 포트 개방을 지원하지 않으면(통신사 관리형 장비 등) 어디서든 접속
+가능한 자체 조정 서버를 둘 수 있습니다. 저렴하거나 무료인 VPS(Oracle Cloud
+Always Free 등)에 headscale을 올리고 아래 두 파일만 만들면 eclipse가 원격
+모드로 전환됩니다:
+
+```
+~/Library/Application Support/eclipse/remote_control_url   # 예: https://hs.example.com
+~/Library/Application Support/eclipse/remote_api_key       # headscale API 키 (chmod 600)
+```
+
+- VPS에 `headscale` 설치 → `server_url: https://hs.example.com`, Let's Encrypt TLS,
+  내장 DERP(`derp.server.enabled: true`, `verify_clients: true`), STUN(3478) 설정
+- 도메인은 **DNS only(프록시 미사용)** 로 VPS IP를 가리켜야 함 — Cloudflare 프록시는
+  tailscale 제어 프로토콜(ts2021)의 업그레이드 헤더를 제거하므로 동작하지 않음
+- API 키: `headscale apikeys create` — eclipse가 이 키로 페어링 키를 REST API로 발급
+
+이 모드에서는 스트리밍 트래픽 대부분이 기기 간 P2P 직결(홀펀칭)이고, 직결이
+안 되는 네트워크에서만 VPS의 DERP로 중계됩니다.
+
+## 라이선스
+
+GPL-3.0-or-later — [LICENSE](LICENSE) 참고. 기반 프로젝트인
+[Sunshine](https://github.com/LizardByte/Sunshine)과
+[Moonlight](https://github.com/moonlight-stream)이 GPL-3이며,
+[headscale](https://github.com/juanfont/headscale)은 BSD-3입니다.

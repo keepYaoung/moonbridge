@@ -184,6 +184,31 @@ final class MenuBarController: NSObject, NSMenuDelegate {
 
     @objc private func openWebUI() { NSWorkspace.shared.open(SunshineService.webUI) }
 
+    /// Handle an eclipse://join?url=<control>&key=<preauth> deep link by
+    /// showing the user what it will do and letting them confirm — we
+    /// never silently join a network from a link (it could arrive from
+    /// anywhere). The actual `tailscale up` needs admin rights, so we
+    /// present the command rather than running it unattended.
+    func handleJoinURL(_ url: URL) {
+        guard let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
+              url.host == "join",
+              let controlURL = components.queryItems?.first(where: { $0.name == "url" })?.value,
+              let key = components.queryItems?.first(where: { $0.name == "key" })?.value else {
+            Self.alert(title: "잘못된 연결 링크", body: "이 eclipse:// 링크를 해석할 수 없습니다.")
+            return
+        }
+        let alert = NSAlert()
+        alert.messageText = "eclipse 네트워크에 이 기기를 연결할까요?"
+        alert.informativeText = "조정 서버: \(controlURL)\n\n연결하면 아래 명령이 실행됩니다 (관리자 권한 필요):\n\nsudo tailscale up --login-server \(controlURL) --authkey <key> --accept-dns=false"
+        alert.addButton(withTitle: "명령 복사")
+        alert.addButton(withTitle: "취소")
+        if alert.runModal() == .alertFirstButtonReturn {
+            let command = "sudo tailscale up --login-server \(controlURL) --authkey \(key) --accept-dns=false"
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(command, forType: .string)
+        }
+    }
+
     private var sunshineWindow: SunshineWebWindowController?
 
     @objc private func openSunshineWindow() {

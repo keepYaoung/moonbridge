@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleName</key>
+    <string>eclipse</string>
+    <key>CFBundleDisplayName</key>
+    <string>eclipse</string>
+    <key>CFBundleIdentifier</key>
+    <string>dev.clipkitty.eclipse</string>
+    <key>CFBundleVersion</key>
+    <string>0.1.0</string>
+    <key>CFBundleShortVersionString</key>
+    <string>0.1.0</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>CFBundleExecutable</key>
+    <string>eclipse</string>
+    <key>LSMinimumSystemVersion</key>
+    <string>13.0</string>
+    <!-- Menu-bar accessory app: no Dock icon, no main window. -->
+    <key>LSUIElement</key>
+    <true/>
+    <key>NSHumanReadableCopyright</key>
+    <string>© 2026 eclipse contributors. GPL-3.0-or-later.</string>
+    <!-- eclipse:// deep links for pairing (join?url=...&key=...). -->
+    <key>CFBundleURLTypes</key>
+    <array>
+        <dict>
+            <key>CFBundleURLName</key>
+            <string>dev.clipkitty.eclipse.join</string>
+            <key>CFBundleURLSchemes</key>
+            <array>
+                <string>eclipse</string>
+            </array>
+        </dict>
+    </array>
+</dict>
+</plist>
