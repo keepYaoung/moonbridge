@@ -34,7 +34,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         super.init()
 
         if let button = statusItem.button {
-            button.image = NSImage(systemSymbolName: "moon.circle", accessibilityDescription: "moonbridge")
+            button.image = StatusIcon.stopped
         }
 
         statusLine.isEnabled = false
@@ -158,26 +158,23 @@ final class MenuBarController: NSObject, NSMenuDelegate {
             restartItem.isEnabled = true
             healthLine.title = health?.summary ?? ""
             healthLine.isHidden = false
-            setIcon("moon.circle.fill")
+            statusItem.button?.image = StatusIcon.running
         case .stopped:
             statusLine.title = "Sunshine ○ 중지됨"
             toggleItem.title = "시작"
             toggleItem.isEnabled = true
             restartItem.isEnabled = false
             healthLine.isHidden = true
-            setIcon("moon.circle")
+            statusItem.button?.image = StatusIcon.stopped
         case .notInstalled:
             statusLine.title = "Sunshine 미설치"
             toggleItem.isEnabled = false
             restartItem.isEnabled = false
             healthLine.title = "brew install lizardbyte/homebrew/sunshine"
             healthLine.isHidden = false
-            setIcon("exclamationmark.circle")
+            statusItem.button?.image = NSImage(systemSymbolName: "exclamationmark.circle",
+                                               accessibilityDescription: "moonbridge")
         }
-    }
-
-    private func setIcon(_ symbol: String) {
-        statusItem.button?.image = NSImage(systemSymbolName: symbol, accessibilityDescription: "moonbridge")
     }
 
     // MARK: - Actions
