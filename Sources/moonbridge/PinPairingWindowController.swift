@@ -63,6 +63,9 @@ final class PinPairingWindowController: NSWindowController {
 
         statusLabel.textColor = .systemRed
         statusLabel.font = .systemFont(ofSize: 11)
+        statusLabel.usesSingleLineMode = false
+        statusLabel.maximumNumberOfLines = 3
+        statusLabel.preferredMaxLayoutWidth = 320
         stack.addArrangedSubview(statusLabel)
 
         let submit = NSButton(title: "페어링", target: self, action: #selector(submit))
@@ -119,7 +122,8 @@ final class PinPairingWindowController: NSWindowController {
                     self.statusLabel.stringValue = "관리자 인증 실패 — 비밀번호를 다시 입력하세요."
                 case .failed(let message):
                     self.statusLabel.textColor = .systemRed
-                    self.statusLabel.stringValue = "실패: \(message) (PIN이 만료되었을 수 있습니다)"
+                    self.statusLabel.stringValue = "실패: \(message)\n"
+                        + "클라이언트 Moonlight에서 이 Mac을 선택해 PIN 화면이 떠 있는 동안 입력해야 합니다."
                 }
             }
         }

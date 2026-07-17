@@ -88,6 +88,9 @@ enum SunshineService {
         switch result.stdout.trimmingCharacters(in: .whitespaces) {
         case "200": return .success
         case "401", "403": return .unauthorized
+        // 400 = no pairing handshake waiting for this PIN on this host
+        // (client aimed at another host, gave up, or the PIN expired).
+        case "400": return .failed("이 Mac으로 들어온 페어링 요청이 없습니다")
         case let code: return .failed("HTTP \(code)")
         }
     }
