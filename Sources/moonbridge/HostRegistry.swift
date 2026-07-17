@@ -8,6 +8,19 @@ enum HostRegistry {
         let name: String
         let overlayIP: String
         let online: Bool
+        /// mDNS service name when known. Moonlight matches hosts by
+        /// their announced name — pairing by address hangs forever if
+        /// sunshine_name differs from the machine hostname.
+        let serviceName: String?
+
+        var moonlightTarget: String { serviceName ?? overlayIP }
+
+        init(name: String, overlayIP: String, online: Bool, serviceName: String? = nil) {
+            self.name = name
+            self.overlayIP = overlayIP
+            self.online = online
+            self.serviceName = serviceName
+        }
     }
 
     /// Peers on the moonbridge overlay, plus this machine if it hosts.

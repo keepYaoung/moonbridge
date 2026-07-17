@@ -6,11 +6,6 @@ import AppKit
 /// list. The full web UI stays reachable for the long tail of options.
 final class SunshineSettingsWindowController: NSWindowController, NSTableViewDataSource, NSTableViewDelegate {
 
-    // Account creation
-    private let usernameField = NSTextField()
-    private let passwordField = NSSecureTextField()
-    private let confirmField = NSSecureTextField()
-
     // General tab
     private let hostNameField = NSTextField()
 
@@ -31,65 +26,8 @@ final class SunshineSettingsWindowController: NSWindowController, NSTableViewDat
         window.title = "스트리밍 설정"
         window.center()
         let controller = SunshineSettingsWindowController(window: window)
-        if SunshineService.adminUsername() == nil {
-            controller.buildAccountCreation()
-        } else {
-            controller.buildSettings()
-        }
+        controller.buildSettings()
         return controller
-    }
-
-    // MARK: - First run: create the admin account natively
-
-    private func buildAccountCreation() {
-        let stack = baseStack()
-        stack.addArrangedSubview(label("스트리밍 설정을 보호할 관리자 계정을 만들어 주세요 (최초 1회)."))
-
-        usernameField.placeholderString = "아이디"
-        usernameField.stringValue = NSUserName()
-        passwordField.placeholderString = "비밀번호"
-        confirmField.placeholderString = "비밀번호 확인"
-        for field in [usernameField, passwordField, confirmField] {
-            field.widthAnchor.constraint(equalToConstant: 440).isActive = true
-            stack.addArrangedSubview(field)
-        }
-
-        statusLabel.textColor = .systemRed
-        stack.addArrangedSubview(statusLabel)
-
-        let create = NSButton(title: "계정 만들기", target: self, action: #selector(createAccount))
-        create.keyEquivalent = "\r"
-        stack.addArrangedSubview(create)
-        window?.contentView = stack
-    }
-
-    @objc private func createAccount() {
-        let username = usernameField.stringValue.trimmingCharacters(in: .whitespaces)
-        let password = passwordField.stringValue
-        guard !username.isEmpty, !password.isEmpty else {
-            statusLabel.stringValue = "아이디와 비밀번호를 입력하세요."
-            return
-        }
-        guard password == confirmField.stringValue else {
-            statusLabel.stringValue = "비밀번호 확인이 일치하지 않습니다."
-            return
-        }
-        statusLabel.textColor = .secondaryLabelColor
-        statusLabel.stringValue = "계정 생성 중…"
-        DispatchQueue.global().async { [weak self] in
-            let ok = SunshineAPI.createAccount(username: username, password: password)
-            DispatchQueue.main.async {
-                guard let self else { return }
-                if ok {
-                    Keychain.setPassword(password, account: username)
-                    self.statusLabel.stringValue = ""
-                    self.buildSettings()
-                } else {
-                    self.statusLabel.textColor = .systemRed
-                    self.statusLabel.stringValue = "계정 생성 실패 — 스트리밍 송출이 실행 중인지 확인하세요."
-                }
-            }
-        }
     }
 
     // MARK: - Settings (general + apps)
@@ -175,6 +113,7 @@ final class SunshineSettingsWindowController: NSWindowController, NSTableViewDat
 
     private func loadGeneral() {
         DispatchQueue.global().async { [weak self] in
+            SunshineAPI.ensureAccount() // credentials are ours to manage
             let config = SunshineAPI.config()
             DispatchQueue.main.async {
                 self?.hostNameField.stringValue = config?["sunshine_name"] ?? ""

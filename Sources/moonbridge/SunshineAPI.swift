@@ -1,4 +1,5 @@
 import Foundation
+import Security
 
 /// Thin client for Sunshine's authenticated REST API — the backend of
 /// the native settings window, replacing the wrapped web UI for the
@@ -19,6 +20,26 @@ enum SunshineAPI {
     static let metaKeys = ["platform", "status", "version"]
 
     // MARK: - Account
+
+    /// The admin account is an implementation detail of talking to
+    /// Sunshine's API — never a user-facing concept. If none exists,
+    /// provision one silently with strong random credentials kept in
+    /// the Keychain. Idempotent; safe to call from any refresh path.
+    /// Returns true when usable credentials are available.
+    @discardableResult
+    static func ensureAccount() -> Bool {
+        if let username = SunshineService.adminUsername() {
+            return Keychain.password(account: username) != nil
+        }
+        guard SunshineService.webUIReachable() else { return false }
+        var bytes = [UInt8](repeating: 0, count: 24)
+        guard SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes) == errSecSuccess else { return false }
+        let password = Data(bytes).base64EncodedString()
+        let username = "moonbridge"
+        guard createAccount(username: username, password: password) else { return false }
+        Keychain.setPassword(password, account: username)
+        return true
+    }
 
     static func createAccount(username: String, password: String) -> Bool {
         let body: [String: Any] = ["newUsername": username,

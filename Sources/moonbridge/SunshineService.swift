@@ -81,17 +81,25 @@ enum SunshineService {
         try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: configFile)
         defer { try? FileManager.default.removeItem(atPath: configFile) }
         let result = run("/usr/bin/curl", [
-            "-s", "-k", "-m", "10", "-o", "/dev/null", "-w", "%{http_code}",
+            "-s", "-k", "-m", "10", "-w", "\n%{http_code}",
             "--config", configFile,
+            "-H", "Content-Type: application/json",
             "-X", "POST", "https://localhost:47990/api/pin", "-d", body,
         ])
-        switch result.stdout.trimmingCharacters(in: .whitespaces) {
-        case "200": return .success
-        case "401", "403": return .unauthorized
-        // 400 = no pairing handshake waiting for this PIN on this host
-        // (client aimed at another host, gave up, or the PIN expired).
-        case "400": return .failed("이 Mac으로 들어온 페어링 요청이 없습니다")
-        case let code: return .failed("HTTP \(code)")
+        var lines = result.stdout.split(separator: "\n", omittingEmptySubsequences: false)
+        let code = lines.popLast().map { $0.trimmingCharacters(in: .whitespaces) } ?? ""
+        let responseBody = lines.joined(separator: " ")
+        switch code {
+        case "200":
+            // Sunshine can answer 200 with status:false when no pairing
+            // handshake is waiting — only status:true means paired.
+            return responseBody.contains("\"status\":true")
+                ? .success
+                : .failed("이 Mac으로 들어온 페어링 요청이 없습니다")
+        case "401", "403":
+            return .unauthorized
+        case let code:
+            return .failed("HTTP \(code): \(String(responseBody.prefix(160)))")
         }
     }
 

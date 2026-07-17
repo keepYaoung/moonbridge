@@ -12,7 +12,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
 
     private let networkLine = NSMenuItem(title: "moonbridge 네트워크 ○ 꺼짐", action: nil, keyEquivalent: "")
     private let networkToggleItem = NSMenuItem(title: "네트워크 켜기", action: #selector(toggleNetwork), keyEquivalent: "")
-    private let pairItem = NSMenuItem(title: "새 기기 연결…", action: #selector(startPairing), keyEquivalent: "n")
+    private let pairItem = NSMenuItem(title: "집 밖 기기 연결 (코드 발급)…", action: #selector(startPairing), keyEquivalent: "n")
     private let externalItem = NSMenuItem(title: "외부 접속 (집 밖에서 연결)", action: #selector(toggleExternal), keyEquivalent: "")
 
     private var pairingWindow: PairingWindowController?
@@ -44,7 +44,8 @@ final class MenuBarController: NSObject, NSMenuDelegate {
 
         menu.delegate = self
         statusItem.menu = menu
-        rebuildMenu(onboarded: SunshineService.adminUsername() != nil)
+        buildFullMenu()
+        PairAcceptService.shared.start()
 
         refresh()
         refreshTimer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
@@ -63,31 +64,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
 
     private var setupWindow: SetupWindowController?
 
-    // MARK: - Menu construction (onboarding vs full)
-
-    /// nil until the first build; flips when the admin account appears
-    /// or disappears (password reset), swapping the menu contents.
-    private var onboarded: Bool?
-
-    private func rebuildMenu(onboarded: Bool) {
-        self.onboarded = onboarded
-        menu.removeAllItems()
-        if onboarded { buildFullMenu() } else { buildOnboardingMenu() }
-    }
-
-    /// Until an admin account exists, the menu is a funnel: create the
-    /// account (or install missing pieces) — nothing else to get lost
-    /// in. Receiving a stream needs no account, so the client path
-    /// stays available for machines that only ever watch.
-    private func buildOnboardingMenu() {
-        menu.addItem(NSMenuItem(title: "화면을 내보내려면 계정을 만들어 주세요", action: nil, keyEquivalent: ""))
-        menu.addItem(.separator())
-        menu.addItem(makeItem("계정 만들기…", #selector(openSunshineWindow)))
-        menu.addItem(makeItem("스트리밍 받을게요…", #selector(openClientWindow)))
-        menu.addItem(makeItem("구성요소 설치 상태…", #selector(openSetup)))
-        menu.addItem(.separator())
-        menu.addItem(makeItem("moonbridge 종료", #selector(quit), key: "q"))
-    }
+    // MARK: - Menu construction
 
     private func buildFullMenu() {
         // ── 호스트: 이 Mac의 송출 상태와 제어 ──
@@ -110,10 +87,10 @@ final class MenuBarController: NSObject, NSMenuDelegate {
 
         // ── 기기 연결: 페어링과 스트림 수신 ──
         menu.addItem(makeHeader("기기 연결"))
+        menu.addItem(makeItem("스트리밍 받을게요…", #selector(openClientWindow)))
+        menu.addItem(makeItem("PIN으로 기기 허용 (Moonlight 앱)…", #selector(startPinPairing)))
         menu.addItem(pairItem)
         pairItem.target = self
-        menu.addItem(makeItem("PIN으로 기기 페어링…", #selector(startPinPairing)))
-        menu.addItem(makeItem("스트리밍 받을게요…", #selector(openClientWindow)))
         menu.addItem(.separator())
 
         // ── 진단 / 옵션 서브메뉴 ──
@@ -181,7 +158,9 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     private func refresh() {
         DispatchQueue.global().async { [weak self] in
             let status = SunshineService.status()
-            let hasAccount = SunshineService.adminUsername() != nil
+            // Keep the invisible admin account provisioned so API-backed
+            // features (settings, PIN accept) always just work.
+            SunshineAPI.ensureAccount()
             var health: LogMonitor.Health?
             if case .running = status { health = LogMonitor.health() }
             let manager = HeadscaleManager.shared
@@ -189,13 +168,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
                            running: manager.isRunning,
                            controlURL: manager.controlURL)
             DispatchQueue.main.async {
-                guard let self else { return }
-                // Account appeared (created) or vanished (reset): swap
-                // between the onboarding funnel and the full menu.
-                if hasAccount != self.onboarded {
-                    self.rebuildMenu(onboarded: hasAccount)
-                }
-                self.apply(status: status, health: health, network: network)
+                self?.apply(status: status, health: health, network: network)
             }
         }
     }
@@ -309,14 +282,19 @@ final class MenuBarController: NSObject, NSMenuDelegate {
             Self.alert(title: "스트리밍 송출이 꺼져 있습니다", body: "먼저 스트리밍을 시작한 뒤 PIN 페어링을 사용하세요.")
             return
         }
-        guard let controller = PinPairingWindowController.make() else {
-            Self.alert(title: "관리자 계정 필요",
-                       body: "스트리밍 설정…에서 관리자 계정을 먼저 만들어 주세요.")
-            return
+        DispatchQueue.global().async { [weak self] in
+            SunshineAPI.ensureAccount() // provisioned silently if missing
+            DispatchQueue.main.async {
+                guard let controller = PinPairingWindowController.make() else {
+                    Self.alert(title: "준비되지 않았습니다",
+                               body: "계정 자동 설정에 실패했습니다 — 송출 실행 상태를 확인하세요.")
+                    return
+                }
+                self?.pinWindow = controller
+                controller.showWindow(nil)
+                NSApp.activate(ignoringOtherApps: true)
+            }
         }
-        pinWindow = controller
-        controller.showWindow(nil)
-        NSApp.activate(ignoringOtherApps: true)
     }
 
     @objc private func openSunshineWindow() {

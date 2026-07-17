@@ -69,6 +69,58 @@ if CommandLine.arguments.contains("--test-sunshine-api") {
     exit(0)
 }
 
+// Submit a PIN through the real app path (Keychain creds + curl config).
+if let index = CommandLine.arguments.firstIndex(of: "--test-submit-pin"),
+   CommandLine.arguments.count > index + 1 {
+    setvbuf(stdout, nil, _IONBF, 0)
+    let pin = CommandLine.arguments[index + 1]
+    guard let username = SunshineService.adminUsername(),
+          let password = Keychain.password(account: username) else {
+        print("FAIL: no credentials")
+        exit(1)
+    }
+    let result = SunshineService.submitPin(pin, deviceName: "submit-test",
+                                           username: username, password: password)
+    print("submit result: \(result)")
+    exit(0)
+}
+
+// Loopback drill of the one-click pairing path: this process is both
+// host (PairAcceptService, MOONBRIDGE_AUTOACCEPT=1 skips the dialog)
+// and client (moonlight pair + POST /pair), against local Sunshine.
+if CommandLine.arguments.contains("--test-pair-accept") {
+    setvbuf(stdout, nil, _IONBF, 0)
+    PairAcceptService.shared.start()
+    print("accept listener on \(PairAcceptService.port)")
+    print("account ready: \(SunshineAPI.ensureAccount())")
+    let pin = "4321"
+    // Pair by address — Moonlight matches computers by their address
+    // list, which is robust against sunshine_name/hostname mismatches.
+    let target = "127.0.0.1"
+    print("pair target: \(target)")
+    guard let pairing = MoonlightClient.startPairing(host: target, pin: pin) else {
+        print("FAIL: moonlight not installed")
+        exit(1)
+    }
+    var response = ""
+    var done = false
+    DispatchQueue.global().async {
+        let result = SunshineService.run("/usr/bin/curl", [
+            "-s", "-m", "60", "-X", "POST", "-H", "Content-Type: application/json",
+            "-d", "{\"name\":\"looptest\",\"pin\":\"\(pin)\"}",
+            "http://localhost:\(PairAcceptService.port)/pair",
+        ])
+        response = result.stdout
+        done = true
+    }
+    // The accept path hops through the main queue — keep it pumping.
+    while !done { RunLoop.main.run(until: Date().addingTimeInterval(0.2)) }
+    print("accept response: \(response)")
+    pairing.waitUntilExit()
+    print("moonlight pair exit: \(pairing.terminationStatus)")
+    exit(response.contains("\"status\":true") && pairing.terminationStatus == 0 ? 0 : 1)
+}
+
 if CommandLine.arguments.contains("--test-portmap") {
     setvbuf(stdout, nil, _IONBF, 0)
     switch PortMapper.enable() {

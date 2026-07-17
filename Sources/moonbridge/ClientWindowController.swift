@@ -87,24 +87,35 @@ final class ClientWindowController: NSWindowController {
             actionButton.isEnabled = false
             return
         }
-        statusLabel.stringValue = "호스트 검색 중…"
-        DispatchQueue.global().async { [weak self] in
-            var found = HostRegistry.hosts()
-            if let selfIP = HostRegistry.selfOverlayIP() {
-                found.insert(.init(name: "이 Mac (자체 테스트)", overlayIP: selfIP, online: true), at: 0)
-            }
-            DispatchQueue.main.async {
-                guard let self else { return }
-                self.hosts = found
-                self.hostPopup.removeAllItems()
-                self.hostPopup.addItems(withTitles: found.map {
-                    "\($0.name)\($0.online ? "" : " (오프라인)") — \($0.overlayIP)"
-                })
-                self.statusLabel.stringValue = found.isEmpty
-                    ? "네트워크에 호스트가 없습니다 — 페어링하거나 IP를 직접 입력하세요."
-                    : "호스트를 선택하고 연결하세요."
-                self.actionButton.isEnabled = true
-                self.hostChanged()
+        statusLabel.stringValue = "주변 호스트 검색 중…"
+        // LAN hosts come from Bonjour with zero setup; overlay peers are
+        // appended for machines reachable only through the network.
+        HostDiscovery.discover { [weak self] lanHosts in
+            DispatchQueue.global().async {
+                let selfIP = Diagnostics.localIPAddress()
+                var found: [HostRegistry.Host] = []
+                for host in lanHosts {
+                    if host.overlayIP == selfIP {
+                        found.append(.init(name: "이 Mac (자체 테스트)", overlayIP: "127.0.0.1", online: true))
+                    } else {
+                        found.append(host)
+                    }
+                }
+                let lanIPs = Set(found.map(\.overlayIP))
+                found += HostRegistry.hosts().filter { !lanIPs.contains($0.overlayIP) }
+                DispatchQueue.main.async {
+                    guard let self else { return }
+                    self.hosts = found
+                    self.hostPopup.removeAllItems()
+                    self.hostPopup.addItems(withTitles: found.map {
+                        "\($0.name)\($0.online ? "" : " (오프라인)") — \($0.overlayIP)"
+                    })
+                    self.statusLabel.stringValue = found.isEmpty
+                        ? "주변에 호스트가 없습니다 — 상대 Mac에서 스트리밍을 시작했는지 확인하거나 IP를 직접 입력하세요."
+                        : "호스트를 선택하고 연결하세요."
+                    self.actionButton.isEnabled = true
+                    self.hostChanged()
+                }
             }
         }
     }
@@ -116,7 +127,7 @@ final class ClientWindowController: NSWindowController {
         appPopup.removeAllItems()
         appPopup.addItem(withTitle: "불러오는 중…")
         DispatchQueue.global().async { [weak self] in
-            let apps = MoonlightClient.listApps(host: host.overlayIP)
+            let apps = MoonlightClient.listApps(host: host.moonlightTarget)
             DispatchQueue.main.async {
                 guard let self else { return }
                 self.appPopup.removeAllItems()
@@ -154,7 +165,7 @@ final class ClientWindowController: NSWindowController {
 
         DispatchQueue.global().async { [weak self] in
             // If listing apps failed we're likely unpaired — auto-pair first.
-            let apps = MoonlightClient.listApps(host: host.overlayIP)
+            let apps = MoonlightClient.listApps(host: host.moonlightTarget)
             if apps.isEmpty {
                 let paired = self?.autoPair(host: host) ?? false
                 if !paired {
@@ -165,7 +176,7 @@ final class ClientWindowController: NSWindowController {
                     return
                 }
             }
-            let process = MoonlightClient.stream(host: host.overlayIP, app: app, settings: settings)
+            let process = MoonlightClient.stream(host: host.moonlightTarget, app: app, settings: settings)
             DispatchQueue.main.async {
                 guard let self else { return }
                 if process != nil {
@@ -187,29 +198,49 @@ final class ClientWindowController: NSWindowController {
     private func autoPair(host: HostRegistry.Host) -> Bool {
         // Deterministic-but-varied PIN without Date/random: derive from IP.
         let pin = String(format: "%04d", abs(host.overlayIP.hashValue) % 10_000)
-        guard let pairing = MoonlightClient.startPairing(host: host.overlayIP, pin: pin) else { return false }
+        guard let pairing = MoonlightClient.startPairing(host: host.moonlightTarget, pin: pin) else { return false }
 
         let isSelf = host.overlayIP == HostRegistry.selfOverlayIP()
             || host.overlayIP == Diagnostics.localIPAddress()
             || ["localhost", "127.0.0.1"].contains(host.overlayIP)
 
-        if isSelf, let username = SunshineService.adminUsername(),
-           let password = Keychain.password(account: username) {
-            // Submit the same PIN to our Sunshine — but Moonlight must
-            // first reach it and register the pending pairing, so retry
-            // for a few seconds instead of firing once into a race.
-            for _ in 0..<10 {
-                if case .success = SunshineService.submitPin(pin, deviceName: "moonbridge",
-                                                             username: username, password: password) {
-                    break
+        if isSelf {
+            SunshineAPI.ensureAccount()
+            if let username = SunshineService.adminUsername(),
+               let password = Keychain.password(account: username) {
+                // Submit the same PIN to our Sunshine — but Moonlight must
+                // first reach it and register the pending pairing, so retry
+                // for a few seconds instead of firing once into a race.
+                for _ in 0..<10 {
+                    if case .success = SunshineService.submitPin(pin, deviceName: "moonbridge",
+                                                                 username: username, password: password) {
+                        break
+                    }
+                    Thread.sleep(forTimeInterval: 0.7)
+                    if !pairing.isRunning { break } // moonlight already gave up
                 }
-                Thread.sleep(forTimeInterval: 0.7)
-                if !pairing.isRunning { break } // moonlight already gave up
             }
         } else {
+            // Ask the host's moonbridge to accept with one click; the
+            // call returns when the host user decides (or times out).
             DispatchQueue.main.async { [weak self] in
-                self?.statusLabel.stringValue =
-                    "페어링 PIN: \(pin) — 호스트 기기의 [기기 연결 → PIN으로 기기 페어링…]에 입력하세요. 대기 중…"
+                self?.statusLabel.stringValue = "호스트 화면에서 '허용'을 눌러 주세요 (확인 코드: \(pin))…"
+            }
+            let deviceName = (Host.current().localizedName ?? "moonbridge")
+                .replacingOccurrences(of: "\"", with: "")
+            let result = SunshineService.run("/usr/bin/curl", [
+                "-s", "-m", "90", "-X", "POST",
+                "-H", "Content-Type: application/json",
+                "-d", "{\"name\":\"\(deviceName)\",\"pin\":\"\(pin)\"}",
+                "http://\(host.overlayIP):\(PairAcceptService.port)/pair",
+            ])
+            if !result.stdout.contains("\"status\":true") {
+                // Host without moonbridge (bare Sunshine): fall back to
+                // the manual path — the user types the PIN over there.
+                DispatchQueue.main.async { [weak self] in
+                    self?.statusLabel.stringValue =
+                        "자동 허용이 안 됐습니다 — 호스트에서 PIN \(pin) 을 직접 입력해 주세요. 대기 중…"
+                }
             }
         }
         pairing.waitUntilExit()
