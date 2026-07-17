@@ -23,9 +23,33 @@ enum SunshineService {
         return .stopped
     }
 
-    static func start() -> CommandResult { run(brewPath, ["services", "start", serviceName]) }
+    static func start() -> CommandResult {
+        ensureTrayDisabled()
+        return run(brewPath, ["services", "start", serviceName])
+    }
     static func stop() -> CommandResult { run(brewPath, ["services", "stop", serviceName]) }
-    static func restart() -> CommandResult { run(brewPath, ["services", "restart", serviceName]) }
+    static func restart() -> CommandResult {
+        ensureTrayDisabled()
+        return run(brewPath, ["services", "restart", serviceName])
+    }
+
+    static let confPath = NSString(string: "~/.config/sunshine/sunshine.conf").expandingTildeInPath
+
+    /// moonbridge's menu bar item replaces Sunshine's own tray icon, so
+    /// default it off to avoid two icons. Respects an explicit user
+    /// setting: only appends when the conf has no system_tray line.
+    static func ensureTrayDisabled() {
+        let existing = (try? String(contentsOfFile: confPath, encoding: .utf8)) ?? ""
+        guard !existing.contains("system_tray") else { return }
+        let line = "system_tray = disabled\n"
+        let updated = existing.isEmpty || existing.hasSuffix("\n")
+            ? existing + line
+            : existing + "\n" + line
+        try? FileManager.default.createDirectory(
+            atPath: (confPath as NSString).deletingLastPathComponent,
+            withIntermediateDirectories: true)
+        try? updated.write(toFile: confPath, atomically: true, encoding: .utf8)
+    }
 
     /// True if something is listening on the Sunshine web UI port.
     static func webUIReachable() -> Bool {
