@@ -1,11 +1,11 @@
-# Homebrew cask for eclipse.
+# Homebrew cask for moonbridge.
 #
 # Until tagged releases ship a prebuilt .app, install from source
 # (see README "빌드 & 실행"). This cask targets the GitHub release
 # artifact `moonbridge.app.zip` and must have its sha256 filled in per
 # release. Usage once published:
 #
-#   brew install --cask keepYaoung/moonbridge/eclipse
+#   brew install --cask keepYaoung/moonbridge/moonbridge
 #
 cask "moonbridge" do
   version "0.1.0"
@@ -22,7 +22,7 @@ cask "moonbridge" do
   app "moonbridge.app"
 
   caveats <<~EOS
-    eclipse manages Sunshine, which must be installed separately:
+    moonbridge manages Sunshine, which must be installed separately:
       brew install lizardbyte/homebrew/sunshine
 
     On first launch, grant Screen Recording and Accessibility permissions

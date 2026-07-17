@@ -9,7 +9,7 @@ final class HeadscaleManager {
     static let binaryPath = "/opt/homebrew/bin/headscale"
     static let controlPort = 8383
     static let stunPort = 3478
-    static let userName = "eclipse"
+    static let userName = "moonbridge"
 
     let stateDir: String
     let configPath: String
@@ -28,7 +28,7 @@ final class HeadscaleManager {
     // MARK: - Remote mode (control server on a VPS)
     //
     // If remote_control_url + remote_api_key exist in the app dir,
-    // eclipse manages no local headscale: pairing keys are issued via
+    // moonbridge manages no local headscale: pairing keys are issued via
     // the remote REST API and the server lifecycle belongs to the VPS.
 
     var remoteURL: String? {
@@ -110,10 +110,10 @@ final class HeadscaleManager {
         process?.terminate()
         process = nil
         // Also stop an adopted external instance, but only one using our config.
-        _ = SunshineService.run("/usr/bin/pkill", ["-f", "headscale.*eclipse/headscale/config.yaml"])
+        _ = SunshineService.run("/usr/bin/pkill", ["-f", "headscale.*moonbridge/headscale/config.yaml"])
     }
 
-    /// Overlay IP of this host on the eclipse network (empty if not joined).
+    /// Overlay IP of this host on the moonbridge network (empty if not joined).
     var hostOverlayIP: String {
         let result = SunshineService.run("/opt/homebrew/bin/tailscale", ["ip", "-4"])
         return result.ok ? result.stdout : ""
@@ -212,8 +212,8 @@ final class HeadscaleManager {
           server:
             enabled: true
             region_id: 999
-            region_code: eclipse
-            region_name: eclipse-embedded
+            region_code: moonbridge
+            region_name: moonbridge-embedded
             stun_listen_addr: "0.0.0.0:\(Self.stunPort)"
             private_key_path: \(stateDir)/derp_private.key
             automatically_add_embedded_derp_region: true

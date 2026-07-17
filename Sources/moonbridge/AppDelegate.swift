@@ -18,11 +18,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// May fire before applicationDidFinishLaunching on a cold link launch,
     /// so queue until the menu bar exists.
     func application(_ application: NSApplication, open urls: [URL]) {
-        let eclipseURLs = urls.filter { $0.scheme == "moonbridge" }
+        let joinURLs = urls.filter { $0.scheme == "moonbridge" }
         guard let menuBar else {
-            pendingURLs.append(contentsOf: eclipseURLs)
+            pendingURLs.append(contentsOf: joinURLs)
             return
         }
-        eclipseURLs.forEach { menuBar.handleJoinURL($0) }
+        joinURLs.forEach { menuBar.handleJoinURL($0) }
     }
 }

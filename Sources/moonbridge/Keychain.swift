@@ -1,7 +1,7 @@
 import Foundation
 import Security
 
-/// Minimal Keychain wrapper for the one secret eclipse stores locally:
+/// Minimal Keychain wrapper for the one secret moonbridge stores locally:
 /// the Sunshine admin password (used for authenticated API calls like
 /// PIN pairing). Username is not secret — it lives in Sunshine's state.
 enum Keychain {

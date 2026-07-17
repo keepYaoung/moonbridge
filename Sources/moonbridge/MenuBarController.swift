@@ -354,7 +354,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         }
     }
 
-    // MARK: - eclipse network (embedded headscale)
+    // MARK: - moonbridge network (embedded headscale)
 
     @objc private func toggleNetwork() {
         let manager = HeadscaleManager.shared

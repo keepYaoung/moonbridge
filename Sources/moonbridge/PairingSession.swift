@@ -99,7 +99,7 @@ final class PairingSession {
     private var joinScript: String {
         """
         #!/bin/sh
-        # eclipse join — connects this machine to the eclipse network
+        # moonbridge join — connects this machine to the moonbridge network
         set -e
         if ! command -v tailscale >/dev/null 2>&1; then
           echo "tailscale 클라이언트가 필요합니다."

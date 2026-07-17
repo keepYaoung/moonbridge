@@ -2,7 +2,7 @@ import AppKit
 import CoreImage
 
 /// Shows the three pairing transports for one session:
-/// 6-digit code + copyable join command, QR image, eclipse:// link.
+/// 6-digit code + copyable join command, QR image, moonbridge:// link.
 final class PairingWindowController: NSWindowController {
     private let session: PairingSession
 

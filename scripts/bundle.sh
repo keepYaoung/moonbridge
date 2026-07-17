@@ -17,7 +17,7 @@ cp "$ROOT/Resources/Info.plist" "$CONTENTS/Info.plist"
 cp "$ROOT/.build/release/moonbridge" "$CONTENTS/MacOS/moonbridge"
 
 # App icon if present (Resources/moonbridge.icns).
-[ -f "$ROOT/Resources/moonbridge.icns" ] && cp "$ROOT/Resources/eclipse.icns" "$CONTENTS/Resources/"
+[ -f "$ROOT/Resources/moonbridge.icns" ] && cp "$ROOT/Resources/moonbridge.icns" "$CONTENTS/Resources/"
 
 # Ad-hoc sign. NOTE: an ad-hoc signature has no stable identity, so macOS
 # re-prompts for TCC permissions (screen recording, accessibility) after
