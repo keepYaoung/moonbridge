@@ -76,11 +76,14 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     }
 
     /// Until an admin account exists, the menu is a funnel: create the
-    /// account (or install missing pieces) — nothing else to get lost in.
+    /// account (or install missing pieces) — nothing else to get lost
+    /// in. Receiving a stream needs no account, so the client path
+    /// stays available for machines that only ever watch.
     private func buildOnboardingMenu() {
-        menu.addItem(NSMenuItem(title: "시작하려면 계정을 만들어 주세요", action: nil, keyEquivalent: ""))
+        menu.addItem(NSMenuItem(title: "화면을 내보내려면 계정을 만들어 주세요", action: nil, keyEquivalent: ""))
         menu.addItem(.separator())
         menu.addItem(makeItem("계정 만들기…", #selector(openSunshineWindow)))
+        menu.addItem(makeItem("스트리밍 받을게요…", #selector(openClientWindow)))
         menu.addItem(makeItem("구성요소 설치 상태…", #selector(openSetup)))
         menu.addItem(.separator())
         menu.addItem(makeItem("moonbridge 종료", #selector(quit), key: "q"))
