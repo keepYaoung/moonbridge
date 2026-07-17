@@ -22,6 +22,34 @@ Sunshine + Moonlight + WireGuard를 하나로 묶는 macOS 메뉴바 앱.
 - 네트워크 오버레이: `brew install headscale-cli tailscale`
 - (외부 접속, 선택) UPnP용 `brew install miniupnpc libnatpmp`
 
+## 온보딩: 새 기기 연결 (페어링)
+
+호스트 메뉴바 → **기기 연결 → 새 기기 연결…** 을 누르면 6자리 코드·QR·링크가
+한 세션으로 발급됩니다. 클라이언트 기기에서 표시된 명령을 실행하면 끝:
+
+```bash
+curl -fsSL http://<호스트IP>:47999/join/<코드> | sh
+```
+
+**클라이언트 기기에 필요한 것**
+
+- `tailscale` — macOS는 `brew install tailscale`, 그 외는
+  [tailscale.com/download](https://tailscale.com/download)
+- 데몬(tailscaled)이 꺼져 있으면 조인 스크립트가 자동으로 시작합니다
+  (`sudo` 비밀번호 1회 입력 — 네트워크 합류 자체도 관리자 권한이 필요합니다)
+
+**알아둘 것**
+
+- 코드와 키는 **1회용**이고 **15분 뒤 만료**됩니다. 오답 5회에도 세션이
+  닫힙니다. 실패했다면 호스트에서 **새 코드를 발급**해 다시 실행하세요
+  (같은 코드 재사용 불가).
+- `failed to connect to local Tailscale service` 오류가 나면 tailscale
+  데몬이 꺼진 것입니다. 구버전 스크립트를 받았다면 클라이언트에서
+  `sudo brew services start tailscale` 실행 후 새 코드로 재시도하세요.
+- 모바일 등 Moonlight 앱에서 붙는 기기는 조인 대신 **PIN 페어링**을
+  사용합니다: 클라이언트 Moonlight에 호스트 추가 → 표시된 PIN을 호스트
+  메뉴바 **기기 연결 → PIN으로 기기 페어링…** 에 입력.
+
 ## 온보딩: 외부 접속(집 밖 연결) 설정
 
 LAN 페어링과 집 안 스트리밍은 설정 없이 바로 됩니다. **집 밖에서 접속**하려면
