@@ -43,8 +43,51 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         restartItem.target = self
 
         menu.delegate = self
+        statusItem.menu = menu
+        rebuildMenu(onboarded: SunshineService.adminUsername() != nil)
 
-        // ── 호스트: 이 Mac의 Sunshine 상태와 제어 ──
+        refresh()
+        refreshTimer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
+            self?.refresh()
+        }
+
+        // First run (or missing pieces): show the one-click setup window.
+        if let setup = SetupWindowController.makeIfNeeded() {
+            setupWindow = setup
+            DispatchQueue.main.async {
+                setup.showWindow(nil)
+                NSApp.activate(ignoringOtherApps: true)
+            }
+        }
+    }
+
+    private var setupWindow: SetupWindowController?
+
+    // MARK: - Menu construction (onboarding vs full)
+
+    /// nil until the first build; flips when the admin account appears
+    /// or disappears (password reset), swapping the menu contents.
+    private var onboarded: Bool?
+
+    private func rebuildMenu(onboarded: Bool) {
+        self.onboarded = onboarded
+        menu.removeAllItems()
+        if onboarded { buildFullMenu() } else { buildOnboardingMenu() }
+    }
+
+    /// Until an admin account exists, the menu is a funnel: create the
+    /// account (or install missing pieces) — nothing else to get lost in.
+    private func buildOnboardingMenu() {
+        menu.addItem(NSMenuItem(title: "시작하려면 계정을 만들어 주세요", action: nil, keyEquivalent: ""))
+        menu.addItem(.separator())
+        menu.addItem(makeItem("계정 만들기…", #selector(openSunshineWindow)))
+        menu.addItem(makeItem("구성요소 설치 상태…", #selector(openSetup)))
+        menu.addItem(.separator())
+        menu.addItem(makeItem("moonbridge 종료", #selector(quit), key: "q"))
+    }
+
+    private func buildFullMenu() {
+        // ── 호스트: 이 Mac의 송출 상태와 제어 ──
         menu.addItem(statusLine)
         menu.addItem(healthLine)
         menu.addItem(toggleItem)
@@ -102,24 +145,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
 
         menu.addItem(.separator())
         menu.addItem(makeItem("moonbridge 종료", #selector(quit), key: "q"))
-        statusItem.menu = menu
-
-        refresh()
-        refreshTimer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
-            self?.refresh()
-        }
-
-        // First run (or missing pieces): show the one-click setup window.
-        if let setup = SetupWindowController.makeIfNeeded() {
-            setupWindow = setup
-            DispatchQueue.main.async {
-                setup.showWindow(nil)
-                NSApp.activate(ignoringOtherApps: true)
-            }
-        }
     }
-
-    private var setupWindow: SetupWindowController?
 
     @objc private func openSetup() {
         setupWindow = SetupWindowController.make()
@@ -152,6 +178,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     private func refresh() {
         DispatchQueue.global().async { [weak self] in
             let status = SunshineService.status()
+            let hasAccount = SunshineService.adminUsername() != nil
             var health: LogMonitor.Health?
             if case .running = status { health = LogMonitor.health() }
             let manager = HeadscaleManager.shared
@@ -159,7 +186,13 @@ final class MenuBarController: NSObject, NSMenuDelegate {
                            running: manager.isRunning,
                            controlURL: manager.controlURL)
             DispatchQueue.main.async {
-                self?.apply(status: status, health: health, network: network)
+                guard let self else { return }
+                // Account appeared (created) or vanished (reset): swap
+                // between the onboarding funnel and the full menu.
+                if hasAccount != self.onboarded {
+                    self.rebuildMenu(onboarded: hasAccount)
+                }
+                self.apply(status: status, health: health, network: network)
             }
         }
     }
