@@ -43,28 +43,34 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         restartItem.target = self
 
         menu.delegate = self
+
+        // ── 호스트: 이 Mac의 Sunshine 상태와 제어 ──
         menu.addItem(statusLine)
         menu.addItem(healthLine)
-        menu.addItem(.separator())
         menu.addItem(toggleItem)
         menu.addItem(restartItem)
         menu.addItem(makeItem("Sunshine 설정…", #selector(openSunshineWindow)))
         menu.addItem(.separator())
 
+        // ── 네트워크: 오버레이 상태와 외부 도달성 ──
         networkLine.isEnabled = false
         menu.addItem(networkLine)
         menu.addItem(networkToggleItem)
         networkToggleItem.target = self
-        menu.addItem(pairItem)
-        pairItem.target = self
-        menu.addItem(makeItem("PIN으로 기기 페어링…", #selector(startPinPairing)))
-        menu.addItem(.separator())
-        menu.addItem(makeItem("스트리밍 받기…", #selector(openClientWindow)))
         externalItem.target = self
         externalItem.state = PortMapper.lastExternalIP != nil ? .on : .off
         menu.addItem(externalItem)
         menu.addItem(.separator())
 
+        // ── 기기 연결: 페어링과 스트림 수신 ──
+        menu.addItem(makeHeader("기기 연결"))
+        menu.addItem(pairItem)
+        pairItem.target = self
+        menu.addItem(makeItem("PIN으로 기기 페어링…", #selector(startPinPairing)))
+        menu.addItem(makeItem("스트리밍 받기…", #selector(openClientWindow)))
+        menu.addItem(.separator())
+
+        // ── 진단 / 옵션 서브메뉴 ──
         let diagnostics = NSMenuItem(title: "진단", action: nil, keyEquivalent: "")
         let diagMenu = NSMenu()
         diagMenu.addItem(makeItem("연결 상태 점검", #selector(runDiagnostics)))
@@ -78,18 +84,21 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         diagnostics.submenu = diagMenu
         menu.addItem(diagnostics)
 
-        menu.addItem(.separator())
+        let options = NSMenuItem(title: "옵션", action: nil, keyEquivalent: "")
+        let optionsMenu = NSMenu()
         sleepItem.target = self
         sleepItem.state = PowerManager.shared.isEnabled ? .on : .off
-        menu.addItem(sleepItem)
+        optionsMenu.addItem(sleepItem)
         watchdogItem.target = self
         watchdogItem.state = UserDefaults.standard.bool(forKey: Self.watchdogKey) ? .on : .off
-        menu.addItem(watchdogItem)
+        optionsMenu.addItem(watchdogItem)
         loginItem.target = self
         loginItem.state = LoginItem.isEnabled ? .on : .off
         loginItem.isEnabled = LoginItem.isSupported
         if !LoginItem.isSupported { loginItem.title = "로그인 시 시작 (.app 필요)" }
-        menu.addItem(loginItem)
+        optionsMenu.addItem(loginItem)
+        options.submenu = optionsMenu
+        menu.addItem(options)
 
         menu.addItem(.separator())
         menu.addItem(makeItem("moonbridge 종료", #selector(quit), key: "q"))
@@ -121,6 +130,16 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     private func makeItem(_ title: String, _ action: Selector, key: String = "") -> NSMenuItem {
         let item = NSMenuItem(title: title, action: action, keyEquivalent: key)
         item.target = self
+        return item
+    }
+
+    /// Small gray section header (macOS 14+); disabled plain item on 13.
+    private func makeHeader(_ title: String) -> NSMenuItem {
+        if #available(macOS 14, *) {
+            return NSMenuItem.sectionHeader(title: title)
+        }
+        let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+        item.isEnabled = false
         return item
     }
 
