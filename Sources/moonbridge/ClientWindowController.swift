@@ -1,4 +1,5 @@
 import AppKit
+import Security
 
 /// "Receive a stream" — the client half moonbridge absorbs from Moonlight.
 /// Native host list → pick app → pick quality → stream fullscreen, with
@@ -196,8 +197,11 @@ final class ClientWindowController: NSWindowController {
     /// reach its API — show the PIN so the user enters it on that host
     /// (its moonbridge PIN dialog or web UI) while Moonlight waits.
     private func autoPair(host: HostRegistry.Host) -> Bool {
-        // Deterministic-but-varied PIN without Date/random: derive from IP.
-        let pin = String(format: "%04d", abs(host.overlayIP.hashValue) % 10_000)
+        var seed: UInt16 = 0
+        _ = withUnsafeMutableBytes(of: &seed) {
+            SecRandomCopyBytes(kSecRandomDefault, MemoryLayout<UInt16>.size, $0.baseAddress!)
+        }
+        let pin = String(format: "%04d", Int(seed) % 10_000)
         guard let pairing = MoonlightClient.startPairing(host: host.moonlightTarget, pin: pin) else { return false }
 
         let isSelf = host.overlayIP == HostRegistry.selfOverlayIP()
@@ -226,12 +230,13 @@ final class ClientWindowController: NSWindowController {
             DispatchQueue.main.async { [weak self] in
                 self?.statusLabel.stringValue = "호스트 화면에서 '허용'을 눌러 주세요 (확인 코드: \(pin))…"
             }
-            let deviceName = (Host.current().localizedName ?? "moonbridge")
-                .replacingOccurrences(of: "\"", with: "")
+            let deviceName = Host.current().localizedName ?? "moonbridge"
+            let payload = (try? JSONSerialization.data(withJSONObject: ["name": deviceName, "pin": pin]))
+                .flatMap { String(data: $0, encoding: .utf8) } ?? #"{"name":"moonbridge","pin":"\#(pin)"}"#
             let result = SunshineService.run("/usr/bin/curl", [
                 "-s", "-m", "90", "-X", "POST",
                 "-H", "Content-Type: application/json",
-                "-d", "{\"name\":\"\(deviceName)\",\"pin\":\"\(pin)\"}",
+                "-d", payload,
                 "http://\(host.overlayIP):\(PairAcceptService.port)/pair",
             ])
             if !result.stdout.contains("\"status\":true") {

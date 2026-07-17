@@ -72,10 +72,17 @@ enum SunshineService {
     /// Submit a Moonlight PIN to Sunshine's authenticated API so the user
     /// never has to open the web UI. Needs the admin password (Keychain).
     static func submitPin(_ pin: String, deviceName: String, username: String, password: String) -> PinResult {
-        let body = "{\"pin\":\"\(pin)\",\"name\":\"\(deviceName)\"}"
+        // deviceName is untrusted (it can arrive from a pairing request) —
+        // serialize, never interpolate, so quotes can't break the JSON.
+        guard let data = try? JSONSerialization.data(withJSONObject: ["pin": pin, "name": deviceName]),
+              let body = String(data: data, encoding: .utf8) else {
+            return .failed("요청 인코딩 실패")
+        }
         // Pass credentials via a 600-perm --config file, not argv, so the
-        // password isn't visible to `ps` while curl runs.
-        let configFile = NSTemporaryDirectory() + "moonbridge-pin-auth.cfg"
+        // password isn't visible to `ps` while curl runs. Unique name per
+        // call: concurrent API calls must not clobber each other's file.
+        let configFile = NSTemporaryDirectory()
+            + "moonbridge-pin-\(ProcessInfo.processInfo.globallyUniqueString).cfg"
         let escaped = password.replacingOccurrences(of: "\"", with: "\\\"")
         try? "user = \"\(username):\(escaped)\"".write(toFile: configFile, atomically: true, encoding: .utf8)
         try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: configFile)
@@ -86,6 +93,9 @@ enum SunshineService {
             "-H", "Content-Type: application/json",
             "-X", "POST", "https://localhost:47990/api/pin", "-d", body,
         ])
+        guard result.ok else {
+            return .failed("연결 실패: \(result.stderr.isEmpty ? "curl \(result.exitCode)" : result.stderr)")
+        }
         var lines = result.stdout.split(separator: "\n", omittingEmptySubsequences: false)
         let code = lines.popLast().map { $0.trimmingCharacters(in: .whitespaces) } ?? ""
         let responseBody = lines.joined(separator: " ")

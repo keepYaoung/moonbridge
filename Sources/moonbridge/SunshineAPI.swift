@@ -21,6 +21,10 @@ enum SunshineAPI {
 
     // MARK: - Account
 
+    /// Serializes provisioning — ensureAccount is called from several
+    /// concurrent paths (refresh timer, settings, pairing).
+    private static let provisionLock = NSLock()
+
     /// The admin account is an implementation detail of talking to
     /// Sunshine's API — never a user-facing concept. If none exists,
     /// provision one silently with strong random credentials kept in
@@ -28,6 +32,8 @@ enum SunshineAPI {
     /// Returns true when usable credentials are available.
     @discardableResult
     static func ensureAccount() -> Bool {
+        provisionLock.lock()
+        defer { provisionLock.unlock() }
         if let username = SunshineService.adminUsername() {
             return Keychain.password(account: username) != nil
         }
@@ -99,7 +105,9 @@ enum SunshineAPI {
             guard let username = SunshineService.adminUsername(),
                   let password = Keychain.password(account: username) else { return nil }
             // Credentials via a 600-perm config file, not argv (ps-visible).
-            let configFile = NSTemporaryDirectory() + "moonbridge-api-auth.cfg"
+            // Unique per call — concurrent requests must not share a file.
+            let configFile = NSTemporaryDirectory()
+                + "moonbridge-api-\(ProcessInfo.processInfo.globallyUniqueString).cfg"
             let escaped = password.replacingOccurrences(of: "\"", with: "\\\"")
             try? "user = \"\(username):\(escaped)\"".write(toFile: configFile, atomically: true, encoding: .utf8)
             try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: configFile)

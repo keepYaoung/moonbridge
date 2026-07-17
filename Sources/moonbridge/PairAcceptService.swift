@@ -15,22 +15,49 @@ final class PairAcceptService {
     static let port: UInt16 = 47711
 
     private var listener: NWListener?
+    /// One confirm dialog at a time — concurrent LAN requests get 429
+    /// instead of stacking modal alerts on the host.
+    private let busyLock = NSLock()
+    private var busy = false
 
     func start() {
         guard listener == nil else { return }
         guard let listener = try? NWListener(using: .tcp, on: NWEndpoint.Port(rawValue: Self.port)!) else { return }
         listener.newConnectionHandler = { [weak self] connection in
             connection.start(queue: .global())
-            connection.receive(minimumIncompleteLength: 1, maximumLength: 8192) { data, _, _, _ in
-                guard let self, let data, let request = String(data: data, encoding: .utf8) else {
-                    connection.cancel()
-                    return
-                }
-                self.handle(request: request, connection: connection)
-            }
+            self?.receiveRequest(connection)
         }
         listener.start(queue: .global())
         self.listener = listener
+    }
+
+    /// Accumulates until the headers and Content-Length worth of body
+    /// have arrived — a POST may span multiple TCP segments.
+    private func receiveRequest(_ connection: NWConnection, buffered: Data = Data()) {
+        connection.receive(minimumIncompleteLength: 1, maximumLength: 8192) { [weak self] data, _, complete, error in
+            guard let self, error == nil, let data, !data.isEmpty else {
+                connection.cancel()
+                return
+            }
+            var buffered = buffered
+            buffered.append(data)
+            if let request = String(data: buffered, encoding: .utf8), Self.isComplete(request) {
+                self.handle(request: request, connection: connection)
+            } else if buffered.count < 8192, !complete {
+                self.receiveRequest(connection, buffered: buffered)
+            } else {
+                connection.cancel()
+            }
+        }
+    }
+
+    private static func isComplete(_ request: String) -> Bool {
+        guard let headerEnd = request.range(of: "\r\n\r\n") else { return false }
+        let headers = request[..<headerEnd.lowerBound].lowercased()
+        guard let lengthField = headers.range(of: "content-length:") else { return true }
+        let value = headers[lengthField.upperBound...].prefix { $0 != "\r" && $0 != "\n" }
+        let expected = Int(value.trimmingCharacters(in: .whitespaces)) ?? 0
+        return request[headerEnd.upperBound...].utf8.count >= expected
     }
 
     private func handle(request: String, connection: NWConnection) {
@@ -45,9 +72,23 @@ final class PairAcceptService {
         // Sanitize the display name (it's untrusted input going into a dialog).
         let safeName = String(name.prefix(40)).replacingOccurrences(of: "\n", with: " ")
 
+        busyLock.lock()
+        if busy {
+            busyLock.unlock()
+            respond(connection, ok: false, message: "busy")
+            return
+        }
+        busy = true
+        busyLock.unlock()
+
         DispatchQueue.main.async { [weak self] in
             let allowed = self?.confirm(name: safeName, pin: pin) ?? false
             DispatchQueue.global().async {
+                defer {
+                    self?.busyLock.lock()
+                    self?.busy = false
+                    self?.busyLock.unlock()
+                }
                 guard allowed else {
                     self?.respond(connection, ok: false, message: "denied")
                     return
