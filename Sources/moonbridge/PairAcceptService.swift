@@ -113,7 +113,12 @@ final class PairAcceptService {
     }
 
     private func submitToSunshine(pin: String, deviceName: String) -> Bool {
-        SunshineAPI.ensureAccount()
+        if !SunshineAPI.ensureAccount(), SunshineService.adminUsername() != nil {
+            // An account exists that we can't use (created outside
+            // moonbridge, password unknown). Without credentials the API
+            // is unusable — offer a guided reset, then re-provision.
+            guard offerAccountReset(), SunshineAPI.ensureAccount() else { return false }
+        }
         guard let username = SunshineService.adminUsername(),
               let password = Keychain.password(account: username) else { return false }
         // Moonlight's pair request can take >10s to reach Sunshine (mDNS
@@ -125,6 +130,30 @@ final class PairAcceptService {
                 return true
             }
             Thread.sleep(forTimeInterval: 0.75)
+        }
+        return false
+    }
+
+    /// Asks the host user to reset an inherited Sunshine account we hold
+    /// no password for, then restarts Sunshine and waits for it. Skipped
+    /// in auto-accept (test) mode — tests must not wipe state.
+    private func offerAccountReset() -> Bool {
+        guard ProcessInfo.processInfo.environment["MOONBRIDGE_AUTOACCEPT"] != "1" else { return false }
+        var proceed = false
+        DispatchQueue.main.sync {
+            let alert = NSAlert()
+            alert.messageText = "이전 Sunshine 관리자 계정을 인계할 수 없습니다"
+            alert.informativeText = "moonbridge 외부에서 만든 계정이라 비밀번호를 알 수 없어, 초기화해야 페어링을 계속할 수 있습니다. 기존에 페어링된 기기는 다시 연결해야 합니다."
+            alert.addButton(withTitle: "초기화하고 계속")
+            alert.addButton(withTitle: "취소")
+            proceed = alert.runModal() == .alertFirstButtonReturn
+        }
+        guard proceed else { return false }
+        try? FileManager.default.removeItem(atPath: SunshineService.statePath)
+        _ = SunshineService.restart()
+        for _ in 0..<20 {
+            if SunshineService.webUIReachable() { return true }
+            Thread.sleep(forTimeInterval: 0.5)
         }
         return false
     }
