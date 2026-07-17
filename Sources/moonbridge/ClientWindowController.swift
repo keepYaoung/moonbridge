@@ -6,6 +6,7 @@ import AppKit
 /// Sunshine API ourselves, so no manual PIN typing).
 final class ClientWindowController: NSWindowController {
     private let hostPopup = NSPopUpButton()
+    private let manualField = NSTextField()
     private let appPopup = NSPopUpButton()
     private let qualityPopup = NSPopUpButton()
     private let statusLabel = NSTextField(labelWithString: "")
@@ -43,12 +44,16 @@ final class ClientWindowController: NSWindowController {
         stack.addArrangedSubview(row("호스트", hostPopup))
         hostPopup.target = self
         hostPopup.action = #selector(hostChanged)
+        // LAN direct connect: an IP here overrides the overlay host list,
+        // so same-network streaming works without joining the network.
+        manualField.placeholderString = "또는 IP 직접 입력 (예: 192.168.0.72)"
+        stack.addArrangedSubview(row("직접 입력", manualField))
         stack.addArrangedSubview(row("앱", appPopup))
         stack.addArrangedSubview(row("화질", qualityPopup))
         qualityPopup.addItems(withTitles: qualities.map { $0.0 })
 
-        for popup in [hostPopup, appPopup, qualityPopup] {
-            popup.widthAnchor.constraint(equalToConstant: 260).isActive = true
+        for control in [hostPopup, manualField, appPopup, qualityPopup] {
+            control.widthAnchor.constraint(equalToConstant: 260).isActive = true
         }
 
         statusLabel.font = .systemFont(ofSize: 11)
@@ -96,9 +101,9 @@ final class ClientWindowController: NSWindowController {
                     "\($0.name)\($0.online ? "" : " (오프라인)") — \($0.overlayIP)"
                 })
                 self.statusLabel.stringValue = found.isEmpty
-                    ? "연결 가능한 호스트가 없습니다. 다른 기기를 페어링하세요."
+                    ? "네트워크에 호스트가 없습니다 — 페어링하거나 IP를 직접 입력하세요."
                     : "호스트를 선택하고 연결하세요."
-                self.actionButton.isEnabled = !found.isEmpty
+                self.actionButton.isEnabled = true
                 self.hostChanged()
             }
         }
@@ -129,9 +134,18 @@ final class ClientWindowController: NSWindowController {
     // MARK: - Connect
 
     @objc private func connect() {
-        let index = hostPopup.indexOfSelectedItem
-        guard index >= 0, index < hosts.count else { return }
-        let host = hosts[index]
+        let host: HostRegistry.Host
+        let manual = manualField.stringValue.trimmingCharacters(in: .whitespaces)
+        if !manual.isEmpty {
+            host = .init(name: manual, overlayIP: manual, online: true)
+        } else {
+            let index = hostPopup.indexOfSelectedItem
+            guard index >= 0, index < hosts.count else {
+                statusLabel.stringValue = "호스트를 선택하거나 IP를 직접 입력하세요."
+                return
+            }
+            host = hosts[index]
+        }
         let app = appPopup.titleOfSelectedItem ?? "Desktop"
         let settings = qualities[max(0, qualityPopup.indexOfSelectedItem)].1
 
@@ -145,10 +159,7 @@ final class ClientWindowController: NSWindowController {
                 let paired = self?.autoPair(host: host) ?? false
                 if !paired {
                     DispatchQueue.main.async {
-                        // Auto-pairing only works when we hold the host's Sunshine
-                        // admin credentials (self-test / same account). For other
-                        // hosts the user pairs from that host's moonbridge instead.
-                        self?.statusLabel.stringValue = "자동 페어링 실패 — 호스트 쪽 moonbridge에서 이 기기를 페어링하거나, Sunshine 실행 상태를 확인하세요."
+                        self?.statusLabel.stringValue = "페어링 실패 — 호스트의 Sunshine 실행 상태를 확인하고 다시 시도하세요."
                         self?.actionButton.isEnabled = true
                     }
                     return
@@ -168,19 +179,25 @@ final class ClientWindowController: NSWindowController {
         }
     }
 
-    /// Automated pairing: choose a PIN, tell Moonlight to pair with it, and
-    /// submit the same PIN to the host's Sunshine API. Only works against a
-    /// host whose Sunshine admin credentials we hold (self-test / same user).
+    /// Automated pairing: choose a PIN and tell Moonlight to pair with it.
+    /// Against our own Sunshine (self-test) the PIN is also submitted to
+    /// the local API, so no typing at all. Against a remote host we can't
+    /// reach its API — show the PIN so the user enters it on that host
+    /// (its moonbridge PIN dialog or web UI) while Moonlight waits.
     private func autoPair(host: HostRegistry.Host) -> Bool {
         // Deterministic-but-varied PIN without Date/random: derive from IP.
         let pin = String(format: "%04d", abs(host.overlayIP.hashValue) % 10_000)
         guard let pairing = MoonlightClient.startPairing(host: host.overlayIP, pin: pin) else { return false }
 
-        // Submit the same PIN to the host's Sunshine — but Moonlight must
-        // first reach Sunshine and register the pending pairing, so retry
-        // for a few seconds instead of firing once into a race.
-        if let username = SunshineService.adminUsername(),
+        let isSelf = host.overlayIP == HostRegistry.selfOverlayIP()
+            || host.overlayIP == Diagnostics.localIPAddress()
+            || ["localhost", "127.0.0.1"].contains(host.overlayIP)
+
+        if isSelf, let username = SunshineService.adminUsername(),
            let password = Keychain.password(account: username) {
+            // Submit the same PIN to our Sunshine — but Moonlight must
+            // first reach it and register the pending pairing, so retry
+            // for a few seconds instead of firing once into a race.
             for _ in 0..<10 {
                 if case .success = SunshineService.submitPin(pin, deviceName: "moonbridge",
                                                              username: username, password: password) {
@@ -188,6 +205,11 @@ final class ClientWindowController: NSWindowController {
                 }
                 Thread.sleep(forTimeInterval: 0.7)
                 if !pairing.isRunning { break } // moonlight already gave up
+            }
+        } else {
+            DispatchQueue.main.async { [weak self] in
+                self?.statusLabel.stringValue =
+                    "페어링 PIN: \(pin) — 호스트 기기의 [기기 연결 → PIN으로 기기 페어링…]에 입력하세요. 대기 중…"
             }
         }
         pairing.waitUntilExit()
