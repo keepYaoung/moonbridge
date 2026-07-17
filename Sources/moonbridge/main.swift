@@ -55,6 +55,20 @@ if CommandLine.arguments.contains("--test-webui") {
     exit(1)
 }
 
+if CommandLine.arguments.contains("--test-sunshine-api") {
+    setvbuf(stdout, nil, _IONBF, 0)
+    // Test creds: MOONBRIDGE_TEST_PASSWORD seeds the Keychain entry for
+    // the current admin user so the API client can authenticate.
+    if let password = ProcessInfo.processInfo.environment["MOONBRIDGE_TEST_PASSWORD"],
+       let username = SunshineService.adminUsername() {
+        Keychain.setPassword(password, account: username)
+    }
+    print("admin: \(SunshineService.adminUsername() ?? "none")")
+    print("config: \(SunshineAPI.config()?.sorted { $0.key < $1.key } ?? [])")
+    print("apps: \((SunshineAPI.apps() ?? []).compactMap { $0["name"] as? String })")
+    exit(0)
+}
+
 if CommandLine.arguments.contains("--test-portmap") {
     setvbuf(stdout, nil, _IONBF, 0)
     switch PortMapper.enable() {

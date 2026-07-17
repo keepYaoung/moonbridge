@@ -54,7 +54,7 @@ final class PinPairingWindowController: NSWindowController {
         passwordRow.orientation = .vertical
         passwordRow.alignment = .leading
         passwordRow.spacing = 4
-        passwordRow.addArrangedSubview(caption("Sunshine 관리자 비밀번호 — 'Sunshine 설정…'에서 만든 \(username) 계정 (최초 1회, Keychain 저장)"))
+        passwordRow.addArrangedSubview(caption("관리자 비밀번호 — '스트리밍 설정…'에서 만든 \(username) 계정 (최초 1회, Keychain 저장)"))
         passwordField.placeholderString = "관리자 비밀번호"
         passwordField.widthAnchor.constraint(equalToConstant: 320).isActive = true
         passwordRow.addArrangedSubview(passwordField)

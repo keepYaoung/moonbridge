@@ -7,7 +7,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
 
     private let statusLine = NSMenuItem(title: "확인 중…", action: nil, keyEquivalent: "")
     private let healthLine = NSMenuItem(title: "", action: nil, keyEquivalent: "")
-    private let toggleItem = NSMenuItem(title: "시작", action: #selector(toggleService), keyEquivalent: "")
+    private let toggleItem = NSMenuItem(title: "스트리밍 시작할게요", action: #selector(toggleService), keyEquivalent: "")
     private let restartItem = NSMenuItem(title: "재시작", action: #selector(restartService), keyEquivalent: "")
 
     private let networkLine = NSMenuItem(title: "moonbridge 네트워크 ○ 꺼짐", action: nil, keyEquivalent: "")
@@ -19,7 +19,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     private var pairingSession: PairingSession?
 
     private let sleepItem = NSMenuItem(title: "잠자기 방지", action: #selector(toggleSleepPrevention), keyEquivalent: "")
-    private let watchdogItem = NSMenuItem(title: "Sunshine 자동 복구", action: #selector(toggleWatchdog), keyEquivalent: "")
+    private let watchdogItem = NSMenuItem(title: "송출 자동 복구", action: #selector(toggleWatchdog), keyEquivalent: "")
     private let loginItem = NSMenuItem(title: "로그인 시 시작", action: #selector(toggleLoginItem), keyEquivalent: "")
     private static let watchdogKey = "moonbridge.watchdog"
 
@@ -49,7 +49,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         menu.addItem(healthLine)
         menu.addItem(toggleItem)
         menu.addItem(restartItem)
-        menu.addItem(makeItem("Sunshine 설정…", #selector(openSunshineWindow)))
+        menu.addItem(makeItem("스트리밍 설정…", #selector(openSunshineWindow)))
         menu.addItem(.separator())
 
         // ── 네트워크: 오버레이 상태와 외부 도달성 ──
@@ -67,7 +67,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         menu.addItem(pairItem)
         pairItem.target = self
         menu.addItem(makeItem("PIN으로 기기 페어링…", #selector(startPinPairing)))
-        menu.addItem(makeItem("스트리밍 받기…", #selector(openClientWindow)))
+        menu.addItem(makeItem("스트리밍 받을게요…", #selector(openClientWindow)))
         menu.addItem(.separator())
 
         // ── 진단 / 옵션 서브메뉴 ──
@@ -77,8 +77,8 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         diagMenu.addItem(.separator())
         diagMenu.addItem(makeItem("화면 기록 설정 열기", #selector(openScreenSettings)))
         diagMenu.addItem(makeItem("손쉬운 사용 설정 열기", #selector(openAccessibilitySettings)))
-        diagMenu.addItem(makeItem("Sunshine 로그 보기", #selector(openLog)))
-        diagMenu.addItem(makeItem("웹 UI를 브라우저에서 열기", #selector(openWebUI)))
+        diagMenu.addItem(makeItem("송출 로그 보기", #selector(openLog)))
+        diagMenu.addItem(makeItem("고급 설정(웹)을 브라우저에서 열기", #selector(openWebUI)))
         diagMenu.addItem(.separator())
         diagMenu.addItem(makeItem("구성요소 설치 상태…", #selector(openSetup)))
         diagnostics.submenu = diagMenu
@@ -171,22 +171,22 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         runWatchdogIfNeeded(status: status)
         switch status {
         case .running(let pid):
-            statusLine.title = "Sunshine ● 실행 중 (pid \(pid))"
-            toggleItem.title = "중지"
+            statusLine.title = "스트리밍 송출 ● 켜짐 (pid \(pid))"
+            toggleItem.title = "스트리밍 멈출게요"
             toggleItem.isEnabled = true
             restartItem.isEnabled = true
             healthLine.title = health?.summary ?? ""
             healthLine.isHidden = false
             statusItem.button?.image = StatusIcon.running
         case .stopped:
-            statusLine.title = "Sunshine ○ 중지됨"
-            toggleItem.title = "시작"
+            statusLine.title = "스트리밍 송출 ○ 꺼짐"
+            toggleItem.title = "스트리밍 시작할게요"
             toggleItem.isEnabled = true
             restartItem.isEnabled = false
             healthLine.isHidden = true
             statusItem.button?.image = StatusIcon.stopped
         case .notInstalled:
-            statusLine.title = "Sunshine 미설치"
+            statusLine.title = "송출 엔진(Sunshine) 미설치"
             toggleItem.isEnabled = false
             restartItem.isEnabled = false
             healthLine.title = "brew install lizardbyte/homebrew/sunshine"
@@ -253,7 +253,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         }
     }
 
-    private var sunshineWindow: SunshineWebWindowController?
+    private var settingsWindow: SunshineSettingsWindowController?
     private var pinWindow: PinPairingWindowController?
     private var clientWindow: ClientWindowController?
 
@@ -270,12 +270,12 @@ final class MenuBarController: NSObject, NSMenuDelegate {
 
     @objc private func startPinPairing() {
         guard SunshineService.webUIReachable() else {
-            Self.alert(title: "Sunshine이 실행 중이 아닙니다", body: "먼저 Sunshine을 시작한 뒤 PIN 페어링을 사용하세요.")
+            Self.alert(title: "스트리밍 송출이 꺼져 있습니다", body: "먼저 스트리밍을 시작한 뒤 PIN 페어링을 사용하세요.")
             return
         }
         guard let controller = PinPairingWindowController.make() else {
-            Self.alert(title: "Sunshine 관리자 설정 필요",
-                       body: "Sunshine 웹 UI에서 관리자 계정을 먼저 설정하세요 (진단 → Sunshine 설정).")
+            Self.alert(title: "관리자 계정 필요",
+                       body: "스트리밍 설정…에서 관리자 계정을 먼저 만들어 주세요.")
             return
         }
         pinWindow = controller
@@ -284,12 +284,10 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     }
 
     @objc private func openSunshineWindow() {
-        if sunshineWindow == nil {
-            sunshineWindow = SunshineWebWindowController()
-        } else {
-            sunshineWindow?.reload()
-        }
-        sunshineWindow?.showWindow(nil)
+        // Recreated each time: the window shows account creation until an
+        // admin account exists, settings afterwards.
+        settingsWindow = SunshineSettingsWindowController.make()
+        settingsWindow?.showWindow(nil)
         NSApp.activate(ignoringOtherApps: true)
     }
 
@@ -363,7 +361,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
               case .stopped = status, lastSeenRunning,
               Date() > manualStopUntil else { return }
         lastSeenRunning = false
-        statusLine.title = "Sunshine 비정상 종료 감지 — 자동 복구 중…"
+        statusLine.title = "송출 비정상 종료 감지 — 자동 복구 중…"
         DispatchQueue.global().async { [weak self] in
             _ = SunshineService.restart()
             DispatchQueue.main.async { self?.refresh() }
