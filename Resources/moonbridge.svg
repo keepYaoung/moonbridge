@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- moonbridge app icon: crescent moon over a suspension bridge.
+     Canvas 1024x1024, content in the standard macOS 824x824 rounded
+     square. Rendered to moonbridge.icns via scripts/make-icon.sh. -->
+<svg width="1024" height="1024" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <clipPath id="squircle">
+      <rect x="100" y="100" width="824" height="824" rx="185" ry="185"/>
+    </clipPath>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#46464d"/>
+      <stop offset="0.55" stop-color="#232329"/>
+      <stop offset="1" stop-color="#121216"/>
+    </linearGradient>
+    <radialGradient id="moonglow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#f2f2f5" stop-opacity="0.32"/>
+      <stop offset="0.6" stop-color="#f2f2f5" stop-opacity="0.10"/>
+      <stop offset="1" stop-color="#f2f2f5" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="water" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0d0d12"/>
+      <stop offset="1" stop-color="#08080c"/>
+    </linearGradient>
+    <mask id="crescent">
+      <rect width="1024" height="1024" fill="black"/>
+      <circle cx="512" cy="352" r="112" fill="white"/>
+      <circle cx="568" cy="308" r="104" fill="black"/>
+    </mask>
+  </defs>
+
+  <g clip-path="url(#squircle)">
+    <!-- night sky -->
+    <rect x="100" y="100" width="824" height="824" fill="url(#sky)"/>
+
+    <!-- stars -->
+    <g fill="#ffffff">
+      <circle cx="238" cy="248" r="5" opacity="0.85"/>
+      <circle cx="330" cy="180" r="3.5" opacity="0.6"/>
+      <circle cx="736" cy="212" r="4.5" opacity="0.8"/>
+      <circle cx="820" cy="330" r="3.5" opacity="0.55"/>
+      <circle cx="666" cy="150" r="3" opacity="0.5"/>
+      <circle cx="182" cy="420" r="3.5" opacity="0.5"/>
+      <circle cx="866" cy="470" r="3" opacity="0.45"/>
+      <circle cx="410" cy="236" r="3" opacity="0.5"/>
+    </g>
+
+    <!-- moon glow + crescent -->
+    <circle cx="512" cy="352" r="250" fill="url(#moonglow)"/>
+    <rect width="1024" height="1024" fill="#f5f5f7" mask="url(#crescent)"/>
+
+    <!-- water -->
+    <rect x="100" y="712" width="824" height="212" fill="url(#water)"/>
+    <!-- moon reflection shimmer -->
+    <g stroke="#f2f2f5" stroke-linecap="round">
+      <line x1="472" y1="752" x2="552" y2="752" stroke-width="10" opacity="0.60"/>
+      <line x1="488" y1="790" x2="536" y2="790" stroke-width="9" opacity="0.45"/>
+      <line x1="466" y1="828" x2="558" y2="828" stroke-width="9" opacity="0.30"/>
+      <line x1="492" y1="866" x2="532" y2="866" stroke-width="8" opacity="0.18"/>
+    </g>
+
+    <!-- suspension bridge -->
+    <g>
+      <!-- main cables: side spans + center catenary -->
+      <g fill="none" stroke="#d4d4da" stroke-width="12" stroke-linecap="round">
+        <path d="M 100 690 Q 240 664 348 538"/>
+        <path d="M 348 538 Q 512 668 676 538"/>
+        <path d="M 676 538 Q 784 664 924 690"/>
+      </g>
+      <!-- hangers (center span) -->
+      <g stroke="#bcbcc4" stroke-width="7" opacity="0.85">
+        <line x1="402" y1="576" x2="402" y2="700"/>
+        <line x1="457" y1="606" x2="457" y2="700"/>
+        <line x1="512" y1="618" x2="512" y2="700"/>
+        <line x1="567" y1="606" x2="567" y2="700"/>
+        <line x1="622" y1="576" x2="622" y2="700"/>
+      </g>
+      <!-- towers -->
+      <g fill="#1f1f26">
+        <rect x="330" y="500" width="36" height="212" rx="8"/>
+        <rect x="658" y="500" width="36" height="212" rx="8"/>
+        <rect x="318" y="560" width="60" height="16" rx="8"/>
+        <rect x="646" y="560" width="60" height="16" rx="8"/>
+      </g>
+      <!-- tower caps catch the moonlight -->
+      <g fill="#d4d4da">
+        <rect x="330" y="500" width="36" height="10" rx="5"/>
+        <rect x="658" y="500" width="36" height="10" rx="5"/>
+      </g>
+      <!-- deck -->
+      <rect x="100" y="700" width="824" height="22" fill="#1f1f26"/>
+      <rect x="100" y="700" width="824" height="7" fill="#d4d4da"/>
+    </g>
+  </g>
+</svg>
