@@ -103,6 +103,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         diagMenu.addItem(makeItem("송출 로그 보기", #selector(openLog)))
         diagMenu.addItem(makeItem("고급 설정(웹)을 브라우저에서 열기", #selector(openWebUI)))
         diagMenu.addItem(.separator())
+        diagMenu.addItem(makeItem("연결 초기화 (Moonlight 캐시 삭제)", #selector(resetMoonlightCache)))
         diagMenu.addItem(makeItem("구성요소 설치 상태…", #selector(openSetup)))
         diagnostics.submenu = diagMenu
         menu.addItem(diagnostics)
@@ -449,6 +450,26 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         pairItem.isEnabled = network.installed
         if !network.installed {
             networkLine.title = "moonbridge 네트워크: headscale 미설치 (brew install headscale-cli)"
+        }
+    }
+
+    /// Recovery for the stale-UUID trap: if a host's sunshine_state.json
+    /// was ever reset, its identity changes and Moonlight's cached PC
+    /// entry silently never matches again ("Found unexpected PC" loop).
+    /// Clearing the client-side cache re-discovers hosts cleanly.
+    @objc private func resetMoonlightCache() {
+        let alert = NSAlert()
+        alert.messageText = "Moonlight 연결 정보를 초기화할까요?"
+        alert.informativeText = "저장된 호스트 목록과 페어링이 삭제됩니다. 호스트를 재설치/초기화한 뒤 연결이 계속 안 될 때 사용하세요. (다시 연결하면 재페어링됩니다)"
+        alert.addButton(withTitle: "초기화")
+        alert.addButton(withTitle: "취소")
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        DispatchQueue.global().async {
+            _ = SunshineService.run("/usr/bin/pkill", ["-x", "Moonlight"])
+            _ = SunshineService.run("/usr/bin/defaults", ["delete", "com.moonlight-stream.Moonlight"])
+            DispatchQueue.main.async {
+                Self.alert(title: "초기화 완료", body: "스트리밍 받을게요…에서 호스트를 다시 선택하면 새로 페어링됩니다.")
+            }
         }
     }
 
