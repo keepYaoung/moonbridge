@@ -107,6 +107,21 @@ final class PairingSession {
           echo "  기타: https://tailscale.com/download"
           exit 1
         fi
+        # Installed but the daemon may never have been started — `tailscale up`
+        # can't reach the local service then. Start it before joining.
+        if ! pgrep -x tailscaled >/dev/null 2>&1; then
+          echo "tailscale 데몬이 꺼져 있어 시작합니다 (관리자 권한 필요)..."
+          if command -v brew >/dev/null 2>&1; then
+            sudo brew services start tailscale
+          elif command -v systemctl >/dev/null 2>&1; then
+            sudo systemctl enable --now tailscaled
+          else
+            echo "tailscale 데몬을 시작할 방법을 찾지 못했습니다. 수동으로 시작한 뒤 다시 시도하세요."
+            exit 1
+          fi
+          # Wait for the daemon socket ("logged out" also means it's up).
+          i=0; while [ $i -lt 10 ] && tailscale status 2>&1 | grep -q "failed to connect"; do i=$((i+1)); sleep 1; done
+        fi
         echo "moonbridge 네트워크에 연결하는 중..."
         sudo tailscale up --login-server \(controlURL) --authkey \(preauthKey) --accept-dns=false
         echo "완료. 'tailscale status'로 확인하세요."
