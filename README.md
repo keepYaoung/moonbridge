@@ -53,6 +53,21 @@ curl -fsSL http://<호스트IP>:47999/join/<코드> | sh
   메뉴바 → **스트리밍 받기…** 에서 호스트 IP를 직접 입력 → 연결. 첫 연결
   때 표시되는 PIN을 호스트 기기의 PIN 페어링 창에 입력하면 끝.
 
+### Sunshine 관리자 계정
+
+- 최초 1회 **Sunshine 설정…** 에서 아이디/비밀번호를 만듭니다. 이
+  비밀번호는 설정 창 열기와 PIN 페어링에 쓰이며, 한 번 입력하면
+  Keychain에 저장되어 다시 묻지 않습니다.
+- **비밀번호를 잊었다면** 초기화:
+
+  ```bash
+  rm ~/.config/sunshine/sunshine_state.json
+  brew services restart lizardbyte/homebrew/sunshine
+  ```
+
+  이후 **Sunshine 설정…** 을 열면 계정 생성 화면이 다시 나옵니다
+  (기존 페어링된 기기는 유지됩니다 — 계정 정보만 초기화).
+
 ## 온보딩: 외부 접속(집 밖 연결) 설정
 
 LAN 페어링과 집 안 스트리밍은 설정 없이 바로 됩니다. **집 밖에서 접속**하려면
