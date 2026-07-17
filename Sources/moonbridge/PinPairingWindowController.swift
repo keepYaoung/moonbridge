@@ -54,7 +54,7 @@ final class PinPairingWindowController: NSWindowController {
         passwordRow.orientation = .vertical
         passwordRow.alignment = .leading
         passwordRow.spacing = 4
-        passwordRow.addArrangedSubview(caption("Sunshine 관리자 비밀번호 (\(username)) — 최초 1회, Keychain 저장"))
+        passwordRow.addArrangedSubview(caption("Sunshine 관리자 비밀번호 — 'Sunshine 설정…'에서 만든 \(username) 계정 (최초 1회, Keychain 저장)"))
         passwordField.placeholderString = "관리자 비밀번호"
         passwordField.widthAnchor.constraint(equalToConstant: 320).isActive = true
         passwordRow.addArrangedSubview(passwordField)
@@ -121,6 +121,10 @@ final class PinPairingWindowController: NSWindowController {
                     self.statusLabel.textColor = .systemRed
                     self.statusLabel.stringValue = "관리자 인증 실패 — 비밀번호를 다시 입력하세요."
                 case .failed(let message):
+                    // Auth passed (else it'd be .unauthorized) — keep the
+                    // password so retries don't ask for it again.
+                    Keychain.setPassword(password, account: username)
+                    self.passwordRow.isHidden = true
                     self.statusLabel.textColor = .systemRed
                     self.statusLabel.stringValue = "실패: \(message)\n"
                         + "클라이언트 Moonlight에서 이 Mac을 선택해 PIN 화면이 떠 있는 동안 입력해야 합니다."
