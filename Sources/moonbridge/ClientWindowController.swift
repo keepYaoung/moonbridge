@@ -15,13 +15,14 @@ final class ClientWindowController: NSWindowController {
 
     private var hosts: [HostRegistry.Host] = []
 
-    // borderless(창 없는 전체화면)이라 Cmd+Tab·Mission Control로 빠져나올 수
-    // 있고, 원격망은 상향 대역폭이 제한적이라 기본 비트레이트를 보수적으로 둔다.
+    // HEVC(하드웨어) 기준의 넉넉한 비트레이트 — 화질을 우선한다. borderless라
+    // Cmd+Tab·Mission Control로 빠져나올 수 있다. 회선이 느리거나 끊기면
+    // 맨 아래 저사양 프리셋으로.
     private let qualities: [(String, MoonlightClient.StreamSettings)] = [
-        ("1080p 60fps (권장)", .init(resolution: "1920x1080", fps: 60, bitrateKbps: 15_000, displayMode: "borderless")),
-        ("원격/불안정망 (720p, 끊김 적음)", .init(resolution: "1280x720", fps: 30, bitrateKbps: 6_000, displayMode: "borderless")),
-        ("1440p 60fps", .init(resolution: "2560x1440", fps: 60, bitrateKbps: 30_000, displayMode: "borderless")),
-        ("4K 60fps (고사양·LAN)", .init(resolution: "3840x2160", fps: 60, bitrateKbps: 60_000, displayMode: "borderless")),
+        ("1080p 60fps (권장·선명)", .init(resolution: "1920x1080", fps: 60, bitrateKbps: 30_000, displayMode: "borderless")),
+        ("1440p 60fps (고화질)", .init(resolution: "2560x1440", fps: 60, bitrateKbps: 50_000, displayMode: "borderless")),
+        ("4K 60fps (고해상도 모니터)", .init(resolution: "3840x2160", fps: 60, bitrateKbps: 80_000, displayMode: "borderless")),
+        ("원격/불안정망 (720p, 끊김 적음)", .init(resolution: "1280x720", fps: 30, bitrateKbps: 8_000, displayMode: "borderless")),
     ]
 
     static func make() -> ClientWindowController {

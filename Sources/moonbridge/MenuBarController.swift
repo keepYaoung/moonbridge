@@ -108,6 +108,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         diagMenu.addItem(makeItem("고급 설정(웹)을 브라우저에서 열기", #selector(openWebUI)))
         diagMenu.addItem(.separator())
         diagMenu.addItem(makeItem("연결 초기화 (Moonlight 캐시 삭제)", #selector(resetMoonlightCache)))
+        diagMenu.addItem(makeItem("신뢰 기기 초기화 (재인증 요구)", #selector(clearTrustedDevices)))
         diagMenu.addItem(makeItem("구성요소 설치 상태…", #selector(openSetup)))
         diagnostics.submenu = diagMenu
         menu.addItem(diagnostics)
@@ -510,6 +511,12 @@ final class MenuBarController: NSObject, NSMenuDelegate {
                 Self.alert(title: "초기화 완료", body: "스트리밍 받을게요…에서 호스트를 다시 선택하면 새로 페어링됩니다.")
             }
         }
+    }
+
+    @objc private func clearTrustedDevices() {
+        PairAcceptService.clearTrusted()
+        Self.alert(title: "신뢰 기기 초기화됨",
+                   body: "다음에 연결하는 기기는 다시 한 번 허용을 요청합니다.")
     }
 
     @objc private func runDiagnostics() {

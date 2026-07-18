@@ -17,7 +17,7 @@ enum MoonlightClient {
         var displayMode: String  // fullscreen / borderless / windowed
 
         static let balanced = StreamSettings(resolution: "1920x1080", fps: 60,
-                                             bitrateKbps: 20_000, displayMode: "fullscreen")
+                                             bitrateKbps: 30_000, displayMode: "borderless")
     }
 
     /// Pair with a host using a PIN we choose, so the same PIN can be
@@ -64,6 +64,11 @@ enum MoonlightClient {
             "--absolute-mouse",
             "--capture-system-keys", "never",
             "--frame-pacing",
+            // HEVC: far better quality per bit than H.264 for the same
+            // bitrate (sharper desktop text) — the host encodes it in
+            // hardware (hevc_videotoolbox). AV1 encode isn't available on
+            // macOS videotoolbox, so HEVC is the ceiling here.
+            "--video-codec", "HEVC",
         ])
     }
 

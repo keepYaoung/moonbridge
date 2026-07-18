@@ -81,8 +81,23 @@ final class PairAcceptService {
         busy = true
         busyLock.unlock()
 
+        // Trusted devices are approved once, then connect silently — the
+        // "authenticate once" UX. The overlay network itself is already
+        // key-authenticated, so a known device name on it is trusted.
+        if Self.isTrusted(safeName) {
+            DispatchQueue.global().async { [weak self] in
+                defer {
+                    self?.busyLock.lock(); self?.busy = false; self?.busyLock.unlock()
+                }
+                let submitted = self?.submitToSunshine(pin: pin, deviceName: safeName) ?? false
+                self?.respond(connection, ok: submitted, message: submitted ? "paired" : "submit failed")
+            }
+            return
+        }
+
         DispatchQueue.main.async { [weak self] in
             let allowed = self?.confirm(name: safeName, pin: pin) ?? false
+            if allowed { Self.trust(safeName) } // remember for next time
             DispatchQueue.global().async {
                 defer {
                     self?.busyLock.lock()
@@ -99,14 +114,36 @@ final class PairAcceptService {
         }
     }
 
-    /// Modal confirm on the host. MOONBRIDGE_AUTOACCEPT=1 bypasses it so
-    /// the headless test can exercise the full path.
+    // MARK: - Trusted devices (approve once, then silent)
+
+    private static let trustedKey = "moonbridge.trustedDevices"
+
+    static func isTrusted(_ name: String) -> Bool {
+        (UserDefaults.standard.stringArray(forKey: trustedKey) ?? []).contains(name)
+    }
+
+    static func trust(_ name: String) {
+        var list = UserDefaults.standard.stringArray(forKey: trustedKey) ?? []
+        guard !list.contains(name) else { return }
+        list.append(name)
+        UserDefaults.standard.set(list, forKey: trustedKey)
+    }
+
+    /// Forget all trusted devices — next connection re-prompts. Exposed
+    /// for a menu action so the user can revoke access.
+    static func clearTrusted() {
+        UserDefaults.standard.removeObject(forKey: trustedKey)
+    }
+
+    /// First-time modal confirm on the host. Approving trusts the device
+    /// so future connections skip this. MOONBRIDGE_AUTOACCEPT=1 bypasses
+    /// it for the headless test.
     private func confirm(name: String, pin: String) -> Bool {
         if ProcessInfo.processInfo.environment["MOONBRIDGE_AUTOACCEPT"] == "1" { return true }
         let alert = NSAlert()
-        alert.messageText = "'\(name)' 이(가) 이 화면에 연결하려고 합니다"
-        alert.informativeText = "상대 화면에 표시된 코드가 \(pin) 이 맞는지 확인한 뒤 허용하세요."
-        alert.addButton(withTitle: "허용")
+        alert.messageText = "'\(name)' 을(를) 이 화면에 연결 허용할까요?"
+        alert.informativeText = "상대 화면의 코드가 \(pin) 인지 확인하세요.\n허용하면 이 기기는 다음부터 자동으로 연결됩니다 (한 번만 인증)."
+        alert.addButton(withTitle: "허용 (신뢰)")
         alert.addButton(withTitle: "거부")
         NSApp.activate(ignoringOtherApps: true)
         return alert.runModal() == .alertFirstButtonReturn
