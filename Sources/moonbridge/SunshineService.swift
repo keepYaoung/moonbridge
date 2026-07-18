@@ -130,12 +130,23 @@ enum SunshineService {
         process.standardError = errPipe
         do {
             try process.run()
-            process.waitUntilExit()
         } catch {
             return CommandResult(stdout: "", stderr: error.localizedDescription, exitCode: -1)
         }
-        let stdout = String(data: outPipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
-        let stderr = String(data: errPipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
+        // Drain both pipes concurrently BEFORE waiting: a subprocess that
+        // writes more than the ~64KB pipe buffer (tailscale status --json,
+        // headscale nodes list) would otherwise block on write while we
+        // block in waitUntilExit — a deadlock.
+        var outData = Data(), errData = Data()
+        let group = DispatchGroup()
+        group.enter()
+        DispatchQueue.global().async { outData = outPipe.fileHandleForReading.readDataToEndOfFile(); group.leave() }
+        group.enter()
+        DispatchQueue.global().async { errData = errPipe.fileHandleForReading.readDataToEndOfFile(); group.leave() }
+        process.waitUntilExit()
+        group.wait()
+        let stdout = String(data: outData, encoding: .utf8) ?? ""
+        let stderr = String(data: errData, encoding: .utf8) ?? ""
         return CommandResult(
             stdout: stdout.trimmingCharacters(in: .whitespacesAndNewlines),
             stderr: stderr.trimmingCharacters(in: .whitespacesAndNewlines),

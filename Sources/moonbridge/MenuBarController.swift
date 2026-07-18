@@ -7,19 +7,19 @@ final class MenuBarController: NSObject, NSMenuDelegate {
 
     private let statusLine = NSMenuItem(title: "확인 중…", action: nil, keyEquivalent: "")
     private let healthLine = NSMenuItem(title: "", action: nil, keyEquivalent: "")
-    private let toggleItem = NSMenuItem(title: "스트리밍 시작할게요", action: #selector(toggleService), keyEquivalent: "")
-    private let restartItem = NSMenuItem(title: "재시작", action: #selector(restartService), keyEquivalent: "")
+    private let toggleItem = NSMenuItem(title: "내 화면 공유 시작", action: #selector(toggleService), keyEquivalent: "")
+    private let restartItem = NSMenuItem(title: "화면 공유 다시 시작", action: #selector(restartService), keyEquivalent: "")
 
-    private let networkLine = NSMenuItem(title: "moonbridge 네트워크 ○ 꺼짐", action: nil, keyEquivalent: "")
-    private let networkToggleItem = NSMenuItem(title: "네트워크 켜기", action: #selector(toggleNetwork), keyEquivalent: "")
-    private let pairItem = NSMenuItem(title: "집 밖 기기 연결 (코드 발급)…", action: #selector(startPairing), keyEquivalent: "n")
-    private let externalItem = NSMenuItem(title: "외부 접속 (집 밖에서 연결)", action: #selector(toggleExternal), keyEquivalent: "")
+    private let networkLine = NSMenuItem(title: "다른 기기와 연결 준비 ○ 꺼짐", action: nil, keyEquivalent: "")
+    private let networkToggleItem = NSMenuItem(title: "연결 준비 켜기", action: #selector(toggleNetwork), keyEquivalent: "")
+    private let pairItem = NSMenuItem(title: "집 밖에서 쓸 기기 등록 (코드 만들기)…", action: #selector(startPairing), keyEquivalent: "n")
+    private let externalItem = NSMenuItem(title: "집 밖에서도 이 Mac에 연결되게 하기", action: #selector(toggleExternal), keyEquivalent: "")
 
     private var pairingWindow: PairingWindowController?
     private var pairingSession: PairingSession?
 
-    private let sleepItem = NSMenuItem(title: "잠자기 방지", action: #selector(toggleSleepPrevention), keyEquivalent: "")
-    private let watchdogItem = NSMenuItem(title: "송출 자동 복구", action: #selector(toggleWatchdog), keyEquivalent: "")
+    private let sleepItem = NSMenuItem(title: "자리 비워도 Mac 안 자게 하기", action: #selector(toggleSleepPrevention), keyEquivalent: "")
+    private let watchdogItem = NSMenuItem(title: "문제 생기면 자동으로 되살리기", action: #selector(toggleWatchdog), keyEquivalent: "")
     private let loginItem = NSMenuItem(title: "로그인 시 시작", action: #selector(toggleLoginItem), keyEquivalent: "")
     private static let watchdogKey = "moonbridge.watchdog"
 
@@ -71,15 +71,17 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     // MARK: - Menu construction
 
     private func buildFullMenu() {
-        // ── 호스트: 이 Mac의 송출 상태와 제어 ──
+        // ── 이 Mac 화면을 다른 기기로 보내기 ──
+        menu.addItem(makeHeader("내 화면 내보내기 (이 Mac을 보여주기)"))
         menu.addItem(statusLine)
         menu.addItem(healthLine)
         menu.addItem(toggleItem)
         menu.addItem(restartItem)
-        menu.addItem(makeItem("스트리밍 설정…", #selector(openSunshineWindow)))
+        menu.addItem(makeItem("화면·앱·화질 설정…", #selector(openSunshineWindow)))
         menu.addItem(.separator())
 
-        // ── 네트워크: 오버레이 상태와 외부 도달성 ──
+        // ── 먼 거리 연결을 위한 준비(오버레이망 + 외부 개방) ──
+        menu.addItem(makeHeader("먼 거리 연결 준비"))
         networkLine.isEnabled = false
         menu.addItem(networkLine)
         menu.addItem(networkToggleItem)
@@ -89,10 +91,10 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         menu.addItem(externalItem)
         menu.addItem(.separator())
 
-        // ── 기기 연결: 페어링과 스트림 수신 ──
-        menu.addItem(makeHeader("기기 연결"))
-        menu.addItem(makeItem("스트리밍 받을게요…", #selector(openClientWindow)))
-        menu.addItem(makeItem("PIN으로 기기 허용 (Moonlight 앱)…", #selector(startPinPairing)))
+        // ── 다른 화면을 이 Mac에서 받아 보기 / 기기 등록 ──
+        menu.addItem(makeHeader("다른 화면 받아 보기"))
+        menu.addItem(makeItem("다른 기기 화면 받기…", #selector(openClientWindow)))
+        menu.addItem(makeItem("휴대폰·앱에서 온 연결 허용 (PIN 입력)…", #selector(startPinPairing)))
         menu.addItem(pairItem)
         pairItem.target = self
         menu.addItem(.separator())
@@ -104,12 +106,12 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         diagMenu.addItem(.separator())
         diagMenu.addItem(makeItem("화면 기록 설정 열기", #selector(openScreenSettings)))
         diagMenu.addItem(makeItem("손쉬운 사용 설정 열기", #selector(openAccessibilitySettings)))
-        diagMenu.addItem(makeItem("송출 로그 보기", #selector(openLog)))
-        diagMenu.addItem(makeItem("고급 설정(웹)을 브라우저에서 열기", #selector(openWebUI)))
+        diagMenu.addItem(makeItem("화면 공유 기록(로그) 보기", #selector(openLog)))
+        diagMenu.addItem(makeItem("세부 설정 웹페이지 열기 (고급)", #selector(openWebUI)))
         diagMenu.addItem(.separator())
-        diagMenu.addItem(makeItem("연결 초기화 (Moonlight 캐시 삭제)", #selector(resetMoonlightCache)))
-        diagMenu.addItem(makeItem("신뢰 기기 초기화 (재인증 요구)", #selector(clearTrustedDevices)))
-        diagMenu.addItem(makeItem("구성요소 설치 상태…", #selector(openSetup)))
+        diagMenu.addItem(makeItem("연결이 자꾸 안 될 때: 연결 정보 초기화", #selector(resetMoonlightCache)))
+        diagMenu.addItem(makeItem("등록된 기기 지우기 (다시 허용받기)", #selector(clearTrustedDevices)))
+        diagMenu.addItem(makeItem("필요한 프로그램 설치 상태…", #selector(openSetup)))
         diagnostics.submenu = diagMenu
         menu.addItem(diagnostics)
 
@@ -123,8 +125,9 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         optionsMenu.addItem(watchdogItem)
         loginItem.target = self
         loginItem.state = LoginItem.isEnabled ? .on : .off
+        loginItem.title = "이 Mac 켤 때 자동으로 실행"
         loginItem.isEnabled = LoginItem.isSupported
-        if !LoginItem.isSupported { loginItem.title = "로그인 시 시작 (.app 필요)" }
+        if !LoginItem.isSupported { loginItem.title = "자동 실행 (.app으로 설치해야 가능)" }
         optionsMenu.addItem(loginItem)
         options.submenu = optionsMenu
         menu.addItem(options)
@@ -220,26 +223,26 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         externalItem.state = PortMapper.lastExternalIP != nil ? .on : .off
         runWatchdogIfNeeded(status: status)
         switch status {
-        case .running(let pid):
-            statusLine.title = "스트리밍 송출 ● 켜짐 (pid \(pid))"
-            toggleItem.title = "스트리밍 멈출게요"
+        case .running:
+            statusLine.title = "● 켜짐 — 지금 다른 기기에서 이 Mac을 볼 수 있어요"
+            toggleItem.title = "내 화면 공유 멈추기"
             toggleItem.isEnabled = true
             restartItem.isEnabled = true
             healthLine.title = health?.summary ?? ""
             healthLine.isHidden = false
             statusItem.button?.image = StatusIcon.running
         case .stopped:
-            statusLine.title = "스트리밍 송출 ○ 꺼짐"
-            toggleItem.title = "스트리밍 시작할게요"
+            statusLine.title = "○ 꺼짐 — 지금은 아무도 이 Mac을 볼 수 없어요"
+            toggleItem.title = "내 화면 공유 시작"
             toggleItem.isEnabled = true
             restartItem.isEnabled = false
             healthLine.isHidden = true
             statusItem.button?.image = StatusIcon.stopped
         case .notInstalled:
-            statusLine.title = "송출 엔진(Sunshine) 미설치"
+            statusLine.title = "⚠️ 화면 공유 프로그램이 설치되지 않았어요"
             toggleItem.isEnabled = false
             restartItem.isEnabled = false
-            healthLine.title = "brew install lizardbyte/homebrew/sunshine"
+            healthLine.title = "진단 → 구성요소 설치 상태에서 설치하세요"
             healthLine.isHidden = false
             statusItem.button?.image = NSImage(systemSymbolName: "exclamationmark.circle",
                                                accessibilityDescription: "moonbridge")
@@ -470,8 +473,8 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     private func applyNetworkLine(_ network: (installed: Bool, running: Bool, controlURL: String)) {
         if HeadscaleManager.shared.isRemote {
             networkLine.title = network.running
-                ? "moonbridge 네트워크 ● 원격 (\(network.controlURL))"
-                : "moonbridge 네트워크 ⚠️ 원격 서버 응답 없음"
+                ? "● 어디서나 연결 가능 (원격 서버 사용 중)"
+                : "⚠️ 원격 서버에 연결되지 않아요"
             networkToggleItem.isHidden = true
             externalItem.isHidden = true // reachability is the VPS's job in remote mode
             pairItem.isEnabled = network.running
@@ -480,16 +483,16 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         networkToggleItem.isHidden = false
         externalItem.isHidden = false
         if network.running {
-            networkLine.title = "moonbridge 네트워크 ● 켜짐 (\(network.controlURL))"
-            networkToggleItem.title = "네트워크 끄기"
+            networkLine.title = "● 켜짐 — 다른 기기와 연결할 준비가 됐어요"
+            networkToggleItem.title = "연결 준비 끄기"
         } else {
-            networkLine.title = "moonbridge 네트워크 ○ 꺼짐"
-            networkToggleItem.title = "네트워크 켜기"
+            networkLine.title = "○ 꺼짐 — 켜야 집 밖 기기를 등록/연결할 수 있어요"
+            networkToggleItem.title = "연결 준비 켜기"
         }
         networkToggleItem.isEnabled = network.installed
         pairItem.isEnabled = network.installed
         if !network.installed {
-            networkLine.title = "moonbridge 네트워크: headscale 미설치 (brew install headscale-cli)"
+            networkLine.title = "⚠️ 연결 기능이 설치되지 않았어요 (진단 → 구성요소 설치)"
         }
     }
 
