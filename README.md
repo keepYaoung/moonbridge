@@ -127,7 +127,11 @@ open /Applications/moonbridge.app
 ## 원격 조정 서버 모드 (자체 VPS)
 
 공유기가 포트 개방을 지원하지 않으면(통신사 관리형 장비 등) 어디서든 접속
-가능한 자체 조정 서버를 둘 수 있습니다. 저렴하거나 무료인 VPS(Oracle Cloud
+가능한 자체 조정 서버를 둘 수 있습니다.
+
+> **Oracle Cloud Always Free로 CLI만으로 구축하는 전체 절차**는
+> [docs/remote-oracle-cli.md](docs/remote-oracle-cli.md) 참고
+> (VCN·인스턴스 생성부터 headscale 설치, moonbridge 연동까지). 저렴하거나 무료인 VPS(Oracle Cloud
 Always Free 등)에 headscale을 올리고 아래 두 파일만 만들면 moonbridge가 원격
 모드로 전환됩니다:
 
