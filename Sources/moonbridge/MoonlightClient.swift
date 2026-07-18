@@ -52,8 +52,21 @@ enum MoonlightClient {
             "--fps", "\(settings.fps)",
             "--bitrate", "\(settings.bitrateKbps)",
             "--display-mode", settings.displayMode,
+            // Remote-desktop ergonomics (moonbridge is remote access, not
+            // a game console): absolute mouse so the cursor tracks and can
+            // leave the window; never capture system-key combos so Cmd+Tab
+            // / Mission Control always escape locally; frame pacing to
+            // smooth delivery over variable/WAN links (reduces mid-stream
+            // stalls). Quit combo stays Ctrl+Alt+Shift+Q.
+            "--absolute-mouse",
+            "--capture-system-keys", "never",
+            "--frame-pacing",
         ])
     }
+
+    /// The keystroke that ends a Moonlight session (there is no on-screen
+    /// quit button); surfaced in the UI so users aren't trapped.
+    static let quitShortcut = "⌃⌥⇧Q (Ctrl+Alt+Shift+Q)"
 
     private static func run(_ arguments: [String]) -> Process? {
         guard isInstalled else { return nil }

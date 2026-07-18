@@ -15,11 +15,13 @@ final class ClientWindowController: NSWindowController {
 
     private var hosts: [HostRegistry.Host] = []
 
+    // borderless(창 없는 전체화면)이라 Cmd+Tab·Mission Control로 빠져나올 수
+    // 있고, 원격망은 상향 대역폭이 제한적이라 기본 비트레이트를 보수적으로 둔다.
     private let qualities: [(String, MoonlightClient.StreamSettings)] = [
-        ("1080p 60fps (권장)", .balanced),
-        ("720p 60fps (가벼움)", .init(resolution: "1280x720", fps: 60, bitrateKbps: 10_000, displayMode: "fullscreen")),
-        ("1440p 60fps", .init(resolution: "2560x1440", fps: 60, bitrateKbps: 40_000, displayMode: "fullscreen")),
-        ("4K 60fps (고사양)", .init(resolution: "3840x2160", fps: 60, bitrateKbps: 80_000, displayMode: "fullscreen")),
+        ("1080p 60fps (권장)", .init(resolution: "1920x1080", fps: 60, bitrateKbps: 15_000, displayMode: "borderless")),
+        ("원격/불안정망 (720p, 끊김 적음)", .init(resolution: "1280x720", fps: 30, bitrateKbps: 6_000, displayMode: "borderless")),
+        ("1440p 60fps", .init(resolution: "2560x1440", fps: 60, bitrateKbps: 30_000, displayMode: "borderless")),
+        ("4K 60fps (고사양·LAN)", .init(resolution: "3840x2160", fps: 60, bitrateKbps: 60_000, displayMode: "borderless")),
     ]
 
     static func make() -> ClientWindowController {
@@ -67,6 +69,11 @@ final class ClientWindowController: NSWindowController {
         actionButton.action = #selector(connect)
         actionButton.keyEquivalent = "\r"
         stack.addArrangedSubview(actionButton)
+
+        let hint = NSTextField(labelWithString: "스트리밍 종료: \(MoonlightClient.quitShortcut) · 빠져나오기: Cmd+Tab")
+        hint.font = .systemFont(ofSize: 11)
+        hint.textColor = .tertiaryLabelColor
+        stack.addArrangedSubview(hint)
 
         window?.contentView = stack
     }
@@ -181,8 +188,8 @@ final class ClientWindowController: NSWindowController {
             DispatchQueue.main.async {
                 guard let self else { return }
                 if process != nil {
-                    self.statusLabel.stringValue = "스트리밍 시작됨."
-                    self.window?.close()
+                    self.statusLabel.stringValue = "스트리밍 시작됨 — 종료: \(MoonlightClient.quitShortcut)"
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 2) { self.window?.close() }
                 } else {
                     self.statusLabel.stringValue = "스트리밍 시작 실패."
                     self.actionButton.isEnabled = true
