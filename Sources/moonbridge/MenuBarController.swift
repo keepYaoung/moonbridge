@@ -28,6 +28,10 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     private var manualStopUntil = Date.distantPast
 
     private var refreshTimer: Timer?
+    /// External-mapping health check cadence (renew leases, detect
+    /// router reboots / WAN IP changes). Verified on the refresh path.
+    private var lastExternalVerify = Date.distantPast
+    private static let externalVerifyInterval: TimeInterval = 600
 
     override init() {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
@@ -157,6 +161,11 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     /// Gathers state off the main thread (status checks spawn subprocesses
     /// and a curl health probe), then applies UI changes on main.
     private func refresh() {
+        // Decide on main (single writer for lastExternalVerify).
+        let verifyExternal = PortMapper.lastExternalIP != nil
+            && Date().timeIntervalSince(lastExternalVerify) > Self.externalVerifyInterval
+        if verifyExternal { lastExternalVerify = Date() }
+
         DispatchQueue.global().async { [weak self] in
             let status = SunshineService.status()
             // Keep the invisible admin account provisioned so API-backed
@@ -164,13 +173,41 @@ final class MenuBarController: NSObject, NSMenuDelegate {
             SunshineAPI.ensureAccount()
             var health: LogMonitor.Health?
             if case .running = status { health = LogMonitor.health() }
+            let external: PortMapper.RenewOutcome? = verifyExternal ? PortMapper.renew() : nil
             let manager = HeadscaleManager.shared
             let network = (installed: manager.isInstalled,
                            running: manager.isRunning,
                            controlURL: manager.controlURL)
             DispatchQueue.main.async {
+                if let external { self?.applyExternalHealth(external) }
                 self?.apply(status: status, health: health, network: network)
             }
+        }
+    }
+
+    /// Reacts to the periodic external-mapping check. `lost` flips the
+    /// menu state off (renew already cleared the stored IP) and returns
+    /// headscale to its LAN address; an address change rewrites the
+    /// control URL so newly paired devices get the working one.
+    private func applyExternalHealth(_ outcome: PortMapper.RenewOutcome) {
+        switch outcome {
+        case .healthy:
+            break
+        case .ipChanged(let ip):
+            DispatchQueue.global().async {
+                HeadscaleManager.shared.stop()
+                try? HeadscaleManager.shared.start()
+            }
+            Self.alert(title: "외부 주소가 변경되었습니다",
+                       body: "새 외부 주소: \(ip)\n집 밖에서 쓰는 기기는 다시 페어링해야 합니다.")
+        case .lost:
+            externalItem.state = .off
+            DispatchQueue.global().async {
+                HeadscaleManager.shared.stop()
+                try? HeadscaleManager.shared.start() // back to LAN server_url
+            }
+            Self.alert(title: "외부 접속이 끊어졌습니다",
+                       body: "공유기가 포트 개방을 유지하지 않았습니다 (재부팅/설정 변경 가능성). 메뉴에서 외부 접속을 다시 켜 주세요.")
         }
     }
 
@@ -178,6 +215,8 @@ final class MenuBarController: NSObject, NSMenuDelegate {
                        health: LogMonitor.Health?,
                        network: (installed: Bool, running: Bool, controlURL: String)) {
         applyNetworkLine(network)
+        // Keep the checkbox truthful — renew()/disable() clear the IP.
+        externalItem.state = PortMapper.lastExternalIP != nil ? .on : .off
         runWatchdogIfNeeded(status: status)
         switch status {
         case .running(let pid):

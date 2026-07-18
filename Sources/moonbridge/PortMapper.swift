@@ -20,8 +20,35 @@ enum PortMapper {
         case failed(reason: String, guidance: String)
     }
 
+    /// NAT-PMP leases are finite (0 would mean "delete"); renewed by the
+    /// periodic health check well within this window.
+    static let natpmpLeaseSeconds = 7200
+
     static var lastExternalIP: String? {
         UserDefaults.standard.string(forKey: externalIPKey)
+    }
+
+    // MARK: - Health check
+
+    enum RenewOutcome {
+        case healthy(String)
+        case ipChanged(String)   // router got a new WAN address
+        case lost                // mappings can no longer be established
+    }
+
+    /// Re-asserts the mappings (idempotent for UPnP, lease renewal for
+    /// NAT-PMP) and reports whether the external address still holds.
+    /// Router reboots silently drop mappings and ISPs rotate WAN IPs —
+    /// without this, the menu shows "external on" long after it died.
+    static func renew() -> RenewOutcome {
+        guard let previous = lastExternalIP else { return .lost }
+        switch enable() {
+        case .mapped(let ip):
+            return ip == previous ? .healthy(ip) : .ipChanged(ip)
+        case .failed:
+            UserDefaults.standard.removeObject(forKey: externalIPKey)
+            return .lost
+        }
     }
 
     static func enable() -> Outcome {
@@ -44,24 +71,31 @@ enum PortMapper {
                 }
                 if !result.stdout.contains("is redirected to") { allMapped = false }
             }
-            if allMapped, let ip = externalIP {
+            // Some routers omit/word the ExternalIPAddress line differently —
+            // fall back to an external probe rather than failing the mapping.
+            if allMapped, let ip = externalIP ?? publicIPViaProbe() {
                 UserDefaults.standard.set(ip, forKey: externalIPKey)
                 return .mapped(externalIP: ip)
             }
         }
 
-        // NAT-PMP fallback (Apple routers, some others).
+        // NAT-PMP fallback (Apple routers, some others). NB: lifetime 0
+        // means DELETE in NAT-PMP — request a real lease and let the
+        // periodic renew() keep it alive.
         if FileManager.default.isExecutableFile(atPath: natpmpcPath) {
             var allMapped = true
             for mapping in mappings {
                 let result = SunshineService.run(natpmpcPath, [
                     "-a", "\(mapping.port)", "\(mapping.port)",
-                    mapping.proto.lowercased(), "0",
+                    mapping.proto.lowercased(), "\(natpmpLeaseSeconds)",
                 ])
-                if !result.stdout.contains("Mapped public port") { allMapped = false }
+                // Guard against delete-style responses (lifetime 0) too.
+                let mapped = result.stdout.contains("Mapped public port")
+                    && !result.stdout.contains("lifetime 0")
+                    && !result.stdout.contains("liftime 0") // natpmpc's typo
+                if !mapped { allMapped = false }
             }
-            if allMapped {
-                let ip = publicIPViaProbe() ?? "unknown"
+            if allMapped, let ip = publicIPViaProbe() {
                 UserDefaults.standard.set(ip, forKey: externalIPKey)
                 return .mapped(externalIP: ip)
             }
@@ -86,9 +120,18 @@ enum PortMapper {
     }
 
     static func disable() {
-        guard FileManager.default.isExecutableFile(atPath: upnpcPath) else { return }
-        for mapping in mappings {
-            _ = SunshineService.run(upnpcPath, ["-d", "\(mapping.port)", mapping.proto])
+        if FileManager.default.isExecutableFile(atPath: upnpcPath) {
+            for mapping in mappings {
+                _ = SunshineService.run(upnpcPath, ["-d", "\(mapping.port)", mapping.proto])
+            }
+        }
+        if FileManager.default.isExecutableFile(atPath: natpmpcPath) {
+            // NAT-PMP delete = lifetime 0.
+            for mapping in mappings {
+                _ = SunshineService.run(natpmpcPath, [
+                    "-a", "\(mapping.port)", "\(mapping.port)", mapping.proto.lowercased(), "0",
+                ])
+            }
         }
         UserDefaults.standard.removeObject(forKey: externalIPKey)
     }
