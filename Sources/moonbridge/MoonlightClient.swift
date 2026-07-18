@@ -29,9 +29,12 @@ enum MoonlightClient {
     }
 
     /// List apps published by a host (CSV for stable parsing).
-    static func listApps(host: String) -> [String] {
-        let result = SunshineService.run(binaryPath, ["list", host, "--csv"])
-        guard result.ok else { return [] }
+    /// `moonlight list` blocks indefinitely against an unpaired or
+    /// unreachable host, so cap it — the caller falls back to a Desktop
+    /// default when this returns empty, rather than hanging the UI.
+    static func listApps(host: String, timeout: TimeInterval = 8) -> [String] {
+        guard let result = runWithTimeout(["list", host, "--csv"], timeout: timeout),
+              result.exitCode == 0 else { return [] }
         // CSV: first column is the app name; skip a header row if present.
         var apps: [String] = []
         for line in result.stdout.split(separator: "\n") {
@@ -79,5 +82,32 @@ enum MoonlightClient {
         } catch {
             return nil
         }
+    }
+
+    /// Run a Moonlight subcommand capturing stdout, killing it if it
+    /// exceeds `timeout` (moonlight list/pair can block forever against an
+    /// unreachable host). Returns nil on launch failure or timeout.
+    private static func runWithTimeout(_ arguments: [String], timeout: TimeInterval)
+        -> (stdout: String, exitCode: Int32)? {
+        guard isInstalled else { return nil }
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: binaryPath)
+        process.arguments = arguments
+        let outPipe = Pipe()
+        process.standardOutput = outPipe
+        process.standardError = Pipe()
+        do { try process.run() } catch { return nil }
+
+        let deadline = DispatchTime.now() + timeout
+        let group = DispatchGroup()
+        group.enter()
+        DispatchQueue.global().async { process.waitUntilExit(); group.leave() }
+        if group.wait(timeout: deadline) == .timedOut {
+            process.terminate()
+            return nil
+        }
+        let data = outPipe.fileHandleForReading.readDataToEndOfFile()
+        let stdout = String(data: data, encoding: .utf8) ?? ""
+        return (stdout, process.terminationStatus)
     }
 }
