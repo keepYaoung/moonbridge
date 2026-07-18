@@ -5,12 +5,12 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     private let statusItem: NSStatusItem
     private let menu = NSMenu()
 
-    private let statusLine = NSMenuItem(title: "확인 중…", action: nil, keyEquivalent: "")
+    private let hostStatus = MenuStatusHeader(title: "내 화면 내보내기")
     private let healthLine = NSMenuItem(title: "", action: nil, keyEquivalent: "")
     private let toggleItem = NSMenuItem(title: "내 화면 공유 시작", action: #selector(toggleService), keyEquivalent: "")
     private let restartItem = NSMenuItem(title: "화면 공유 다시 시작", action: #selector(restartService), keyEquivalent: "")
 
-    private let networkLine = NSMenuItem(title: "다른 기기와 연결 준비 ○ 꺼짐", action: nil, keyEquivalent: "")
+    private let networkStatus = MenuStatusHeader(title: "먼 거리 연결 준비")
     private let networkToggleItem = NSMenuItem(title: "연결 준비 켜기", action: #selector(toggleNetwork), keyEquivalent: "")
     private let pairItem = NSMenuItem(title: "집 밖에서 쓸 기기 등록 (코드 만들기)…", action: #selector(startPairing), keyEquivalent: "n")
     private let externalItem = NSMenuItem(title: "집 밖에서도 이 Mac에 연결되게 하기", action: #selector(toggleExternal), keyEquivalent: "")
@@ -41,7 +41,8 @@ final class MenuBarController: NSObject, NSMenuDelegate {
             button.image = StatusIcon.stopped
         }
 
-        statusLine.isEnabled = false
+        hostStatus.set(.off, text: "확인 중…")
+        networkStatus.set(.off, text: "확인 중…")
         healthLine.isEnabled = false
         toggleItem.target = self
         restartItem.target = self
@@ -72,8 +73,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
 
     private func buildFullMenu() {
         // ── 이 Mac 화면을 다른 기기로 보내기 ──
-        menu.addItem(makeHeader("내 화면 내보내기 (이 Mac을 보여주기)"))
-        menu.addItem(statusLine)
+        menu.addItem(headerItem(hostStatus))
         menu.addItem(healthLine)
         menu.addItem(toggleItem)
         menu.addItem(restartItem)
@@ -81,9 +81,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         menu.addItem(.separator())
 
         // ── 먼 거리 연결을 위한 준비(오버레이망 + 외부 개방) ──
-        menu.addItem(makeHeader("먼 거리 연결 준비"))
-        networkLine.isEnabled = false
-        menu.addItem(networkLine)
+        menu.addItem(headerItem(networkStatus))
         menu.addItem(networkToggleItem)
         networkToggleItem.target = self
         externalItem.target = self
@@ -158,6 +156,13 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         return item
     }
 
+    /// Wrap a title↔status header view as a non-interactive menu item.
+    private func headerItem(_ view: MenuStatusHeader) -> NSMenuItem {
+        let item = NSMenuItem()
+        item.view = view
+        return item
+    }
+
     // MARK: - State refresh
 
     func menuWillOpen(_ menu: NSMenu) { refresh() }
@@ -224,7 +229,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         runWatchdogIfNeeded(status: status)
         switch status {
         case .running:
-            statusLine.title = "● 켜짐 — 지금 다른 기기에서 이 Mac을 볼 수 있어요"
+            hostStatus.set(.on, text: "공유 중")
             toggleItem.title = "내 화면 공유 멈추기"
             toggleItem.isEnabled = true
             restartItem.isEnabled = true
@@ -232,17 +237,17 @@ final class MenuBarController: NSObject, NSMenuDelegate {
             healthLine.isHidden = false
             statusItem.button?.image = StatusIcon.running
         case .stopped:
-            statusLine.title = "○ 꺼짐 — 지금은 아무도 이 Mac을 볼 수 없어요"
+            hostStatus.set(.off, text: "꺼짐")
             toggleItem.title = "내 화면 공유 시작"
             toggleItem.isEnabled = true
             restartItem.isEnabled = false
             healthLine.isHidden = true
             statusItem.button?.image = StatusIcon.stopped
         case .notInstalled:
-            statusLine.title = "⚠️ 화면 공유 프로그램이 설치되지 않았어요"
+            hostStatus.set(.warning, text: "미설치")
             toggleItem.isEnabled = false
             restartItem.isEnabled = false
-            healthLine.title = "진단 → 구성요소 설치 상태에서 설치하세요"
+            healthLine.title = "진단 → 필요한 프로그램 설치 상태에서 설치하세요"
             healthLine.isHidden = false
             statusItem.button?.image = NSImage(systemSymbolName: "exclamationmark.circle",
                                                accessibilityDescription: "moonbridge")
@@ -472,9 +477,8 @@ final class MenuBarController: NSObject, NSMenuDelegate {
 
     private func applyNetworkLine(_ network: (installed: Bool, running: Bool, controlURL: String)) {
         if HeadscaleManager.shared.isRemote {
-            networkLine.title = network.running
-                ? "● 어디서나 연결 가능 (원격 서버 사용 중)"
-                : "⚠️ 원격 서버에 연결되지 않아요"
+            if network.running { networkStatus.set(.on, text: "어디서나 연결됨") }
+            else { networkStatus.set(.warning, text: "원격 응답 없음") }
             networkToggleItem.isHidden = true
             externalItem.isHidden = true // reachability is the VPS's job in remote mode
             pairItem.isEnabled = network.running
@@ -482,18 +486,17 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         }
         networkToggleItem.isHidden = false
         externalItem.isHidden = false
-        if network.running {
-            networkLine.title = "● 켜짐 — 다른 기기와 연결할 준비가 됐어요"
+        if !network.installed {
+            networkStatus.set(.warning, text: "미설치")
+        } else if network.running {
+            networkStatus.set(.on, text: "켜짐")
             networkToggleItem.title = "연결 준비 끄기"
         } else {
-            networkLine.title = "○ 꺼짐 — 켜야 집 밖 기기를 등록/연결할 수 있어요"
+            networkStatus.set(.off, text: "꺼짐")
             networkToggleItem.title = "연결 준비 켜기"
         }
         networkToggleItem.isEnabled = network.installed
         pairItem.isEnabled = network.installed
-        if !network.installed {
-            networkLine.title = "⚠️ 연결 기능이 설치되지 않았어요 (진단 → 구성요소 설치)"
-        }
     }
 
     /// Recovery for the stale-UUID trap: if a host's sunshine_state.json
